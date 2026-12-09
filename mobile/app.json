@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "RENTCAM",
+    "slug": "rentcam",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "rentcam",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0F3D2E",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "cm.rentcam.app"
+    },
+    "android": {
+      "package": "cm.rentcam.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F3D2E"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

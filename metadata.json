@@ -1,0 +1,6 @@
+{
+  "name": "RENTCAM — Find. Rent. Stay. Buy.",
+  "description": "Phase 1 foundation for RENTCAM, a real estate and accommodation marketplace starting in Cameroon with Supabase PostgreSQL, RLS security, React Native Expo mobile app, and Web Administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
