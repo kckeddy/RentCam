@@ -26,7 +26,12 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { isWebSupabaseConfigured, webSupabase } from '../lib/supabase';
+import {
+  ensureWebSupabaseClient,
+  getWebSupabaseClient,
+  useWebSupabaseState,
+} from '../lib/supabase';
+import { validateSignInFields } from '../../shared/validation/cameroon';
 import { PropertyPhoto } from './PropertyMedia';
 import { PropertyMapCanvas } from './PropertyMapCanvas';
 import { AdminTrustSafetyPanel } from './AdminTrustSafetyPanel';
@@ -197,9 +202,15 @@ export function AdminConsole({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const skipNextPushRef = useRef(false);
 
+  const supabaseState = useWebSupabaseState();
+
   // Login state (no hardcoded credentials)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loginTouched, setLoginTouched] = useState<{ email: boolean; password: boolean }>({
+    email: false,
+    password: false,
+  });
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
 
@@ -523,24 +534,46 @@ export function AdminConsole({
       .catch(() => {});
   }, [inspectingListing, session?.access_token, isAdmin]);
 
+  const signInValidation = validateSignInFields({ email, password }, language);
+
   const handleAdminSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signingIn) return;
     setAuthError(null);
-    if (!webSupabase) {
-      setAuthError('Supabase client environment variables are not configured.');
+    setLoginTouched({ email: true, password: true });
+
+    if (!signInValidation.isValid) {
+      setAuthError(
+        signInValidation.errors.email ??
+          signInValidation.errors.password ??
+          'Enter a valid administrator email and password.',
+      );
       return;
     }
+
     setSigningIn(true);
-    const { error } = await webSupabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setSigningIn(false);
-    if (error) {
-      setAuthError(error.message);
-      return;
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setAuthError('Supabase client environment variables are not configured.');
+        return;
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: signInValidation.normalizedEmail,
+        password,
+      });
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      setPassword('');
+      setLoginTouched({ email: false, password: false });
+      await onSessionRefresh();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to sign in right now.');
+    } finally {
+      setSigningIn(false);
     }
-    await onSessionRefresh();
   };
 
   const handleRoleAssign = async (e: React.FormEvent) => {
@@ -847,7 +880,11 @@ export function AdminConsole({
   };
 
   // Protected Route Gate: Unauthenticated or Unauthorized Users (no module layout leaked)
-  if (!isWebSupabaseConfigured || !session || !isAdmin) {
+  if (!session || !isAdmin) {
+    const showEmailError =
+      Boolean(signInValidation.errors.email) && (loginTouched.email || email.trim().length > 0);
+    const showPasswordError = Boolean(signInValidation.errors.password) && loginTouched.password;
+
     return (
       <div className="mx-auto max-w-md">
         <div className="rounded-xl border border-[#E2DFD7] bg-white p-7">
@@ -860,7 +897,7 @@ export function AdminConsole({
           </h2>
           <p className="mt-1.5 text-sm text-[#4F5B54]">{t.admin.signInSubtitle}</p>
 
-          {!isWebSupabaseConfigured && (
+          {!supabaseState.checking && !supabaseState.configured && (
             <div className="mt-5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs leading-relaxed text-[#4F5B54]">
               <p className="font-semibold text-[#141A17]">Supabase credentials not configured</p>
               <p className="mt-1">
@@ -883,7 +920,7 @@ export function AdminConsole({
               <button
                 type="button"
                 onClick={async () => {
-                  await webSupabase?.auth.signOut();
+                  await getWebSupabaseClient()?.auth.signOut();
                   await onSessionRefresh();
                 }}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-[#991B1B]/30 bg-white px-3 py-1.5 font-medium text-[#991B1B] hover:bg-[#FEF2F2]"
@@ -894,17 +931,32 @@ export function AdminConsole({
             </div>
           )}
 
-          <form onSubmit={handleAdminSignIn} className="mt-6 space-y-4">
+          <form onSubmit={handleAdminSignIn} noValidate className="mt-6 space-y-4">
             <label className="block text-xs font-medium text-[#4F5B54]">
               Administrator email
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={showEmailError}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setAuthError(null);
+                }}
+                onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
                 placeholder="admin@rentcam.com"
-                className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
+                  showEmailError
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                }`}
               />
+              {showEmailError && (
+                <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                  {signInValidation.errors.email}
+                </span>
+              )}
             </label>
 
             <label className="block text-xs font-medium text-[#4F5B54]">
@@ -912,17 +964,37 @@ export function AdminConsole({
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                aria-invalid={showPasswordError}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setAuthError(null);
+                }}
+                onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
+                className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
+                  showPasswordError
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                    : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                }`}
               />
+              {showPasswordError && (
+                <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                  {signInValidation.errors.password}
+                </span>
+              )}
             </label>
 
-            {authError && <p className="text-xs font-medium text-[#B91C1C]">{authError}</p>}
+            {authError && (
+              <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                {authError}
+              </p>
+            )}
 
             <button
               type="submit"
-              disabled={signingIn || !isWebSupabaseConfigured}
+              data-testid="admin-sign-in-submit"
+              disabled={signingIn || !signInValidation.isValid}
               className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {signingIn ? 'Verifying role...' : t.auth.signInCta}
@@ -934,7 +1006,7 @@ export function AdminConsole({
   }
 
   const handleAdminSignOut = async () => {
-    await webSupabase?.auth.signOut();
+    await getWebSupabaseClient()?.auth.signOut();
     onCloseDrawer?.();
     await onSessionRefresh();
   };

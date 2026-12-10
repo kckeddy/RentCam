@@ -74,7 +74,7 @@ export function detectCameroonMobileMoneyNetwork(e164Phone: string): MobileMoney
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(1, 'Password is required'),
 });
 
 export const registerSchema = z
@@ -93,6 +93,171 @@ export const registerSchema = z
     message: 'Passwords do not match',
     path: ['confirmPassword'],
   });
+
+const emailValidationSchema = z.string().trim().email();
+
+export interface SignInValidationResult {
+  isValid: boolean;
+  errors: {
+    email?: string;
+    password?: string;
+  };
+  normalizedEmail: string;
+}
+
+export interface RegisterValidationResult {
+  isValid: boolean;
+  errors: {
+    fullName?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  };
+  passwordChecks: {
+    minLength: boolean;
+    hasUppercase: boolean;
+    hasNumber: boolean;
+  };
+  normalizedFullName: string;
+  normalizedEmail: string;
+}
+
+export function validateSignInFields(
+  input: { email: string; password: string },
+  language: 'en' | 'fr' = 'en',
+): SignInValidationResult {
+  const normalizedEmail = input.email.trim();
+  const errors: SignInValidationResult['errors'] = {};
+
+  if (!normalizedEmail) {
+    errors.email =
+      language === 'fr' ? 'L’adresse e-mail est requise.' : 'Email address is required.';
+  } else if (!emailValidationSchema.safeParse(normalizedEmail).success) {
+    errors.email =
+      language === 'fr'
+        ? 'Veuillez saisir une adresse e-mail valide.'
+        : 'Please enter a valid email address.';
+  }
+
+  if (input.password.length === 0) {
+    errors.password =
+      language === 'fr' ? 'Le mot de passe est requis.' : 'Password is required.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    normalizedEmail,
+  };
+}
+
+export function validateRegisterFields(
+  input: {
+    fullName: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  },
+  language: 'en' | 'fr' = 'en',
+): RegisterValidationResult {
+  const normalizedFullName = input.fullName.trim();
+  const normalizedEmail = input.email.trim();
+  const errors: RegisterValidationResult['errors'] = {};
+
+  if (!normalizedFullName) {
+    errors.fullName =
+      language === 'fr' ? 'Le nom complet est requis.' : 'Full name is required.';
+  } else if (normalizedFullName.length < 2) {
+    errors.fullName =
+      language === 'fr'
+        ? 'Le nom complet doit contenir au moins 2 caracteres.'
+        : 'Full name must be at least 2 characters.';
+  } else if (normalizedFullName.length > 120) {
+    errors.fullName =
+      language === 'fr'
+        ? 'Le nom complet ne peut pas depasser 120 caracteres.'
+        : 'Full name must be 120 characters or fewer.';
+  }
+
+  if (!normalizedEmail) {
+    errors.email =
+      language === 'fr' ? 'L’adresse e-mail est requise.' : 'Email address is required.';
+  } else if (!emailValidationSchema.safeParse(normalizedEmail).success) {
+    errors.email =
+      language === 'fr'
+        ? 'Veuillez saisir une adresse e-mail valide.'
+        : 'Please enter a valid email address.';
+  }
+
+  const passwordChecks = {
+    minLength: input.password.length >= 8,
+    hasUppercase: /[A-Z]/.test(input.password),
+    hasNumber: /[0-9]/.test(input.password),
+  };
+
+  if (!input.password) {
+    errors.password =
+      language === 'fr' ? 'Le mot de passe est requis.' : 'Password is required.';
+  } else if (!passwordChecks.minLength) {
+    errors.password =
+      language === 'fr'
+        ? 'Le mot de passe doit contenir au moins 8 caracteres.'
+        : 'Password must be at least 8 characters.';
+  } else if (!passwordChecks.hasUppercase) {
+    errors.password =
+      language === 'fr'
+        ? 'Ajoutez au moins une lettre majuscule.'
+        : 'Include at least one uppercase letter.';
+  } else if (!passwordChecks.hasNumber) {
+    errors.password =
+      language === 'fr' ? 'Ajoutez au moins un chiffre.' : 'Include at least one number.';
+  }
+
+  if (!input.confirmPassword) {
+    errors.confirmPassword =
+      language === 'fr'
+        ? 'Veuillez confirmer votre mot de passe.'
+        : 'Please confirm your password.';
+  } else if (input.password !== input.confirmPassword) {
+    errors.confirmPassword =
+      language === 'fr'
+        ? 'Les mots de passe ne correspondent pas.'
+        : 'Passwords do not match.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    passwordChecks,
+    normalizedFullName,
+    normalizedEmail,
+  };
+}
+
+export function validateForgotPasswordEmail(
+  email: string,
+  language: 'en' | 'fr' = 'en',
+): { isValid: boolean; error?: string; normalizedEmail: string } {
+  const normalizedEmail = email.trim();
+  if (!normalizedEmail) {
+    return {
+      isValid: false,
+      normalizedEmail,
+      error: language === 'fr' ? 'L’adresse e-mail est requise.' : 'Email address is required.',
+    };
+  }
+  if (!emailValidationSchema.safeParse(normalizedEmail).success) {
+    return {
+      isValid: false,
+      normalizedEmail,
+      error:
+        language === 'fr'
+          ? 'Veuillez saisir une adresse e-mail valide.'
+          : 'Please enter a valid email address.',
+    };
+  }
+  return { isValid: true, normalizedEmail };
+}
 
 export const profileSetupSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),

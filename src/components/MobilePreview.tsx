@@ -11,7 +11,11 @@ import {
   Search,
   User,
 } from 'lucide-react';
-import { isWebSupabaseConfigured, webSupabase } from '../lib/supabase';
+import {
+  ensureWebSupabaseClient,
+  getWebSupabaseClient,
+  useWebSupabaseState,
+} from '../lib/supabase';
 import {
   BRAND_VISUALS,
   CATEGORY_CARD_IMAGES,
@@ -34,10 +38,11 @@ import {
   SELF_SERVICE_CATEGORIES,
 } from '../../shared/security/rbac';
 import {
-  loginSchema,
   profileSetupSchema,
-  registerSchema,
   validateCountryPhoneNumber,
+  validateForgotPasswordEmail,
+  validateRegisterFields,
+  validateSignInFields,
 } from '../../shared/validation/cameroon';
 import type { AccountCategory, AppRole, SupportedLanguage, UserProfile } from '../../shared/types/domain';
 import type { HomeCategoryCardId, PropertyListing } from '../../shared/types/marketplace';
@@ -102,10 +107,37 @@ export function MobilePreview({
   const [previewProperties, setPreviewProperties] = useState<PropertyListing[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  // Form states
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const supabaseState = useWebSupabaseState();
+
+  // Independent Sign In & Create Account states
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginTouched, setLoginTouched] = useState<{ email: boolean; password: boolean }>({
+    email: false,
+    password: false,
+  });
+
+  const [registerFullName, setRegisterFullName] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
+  const [registerTouched, setRegisterTouched] = useState<{
+    fullName: boolean;
+    email: boolean;
+    password: boolean;
+    confirmPassword: boolean;
+  }>({
+    fullName: false,
+    email: false,
+    password: false,
+    confirmPassword: false,
+  });
+
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotTouched, setForgotTouched] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+
+  // Profile setup states
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [phoneNumber, setPhoneNumber] = useState(profile?.phoneNumber ?? '+237');
   const [regionCode, setRegionCode] = useState(profile?.regionCode ?? 'CE');
@@ -168,123 +200,198 @@ export function MobilePreview({
     setScreen(target);
   };
 
+  const signInValidation = validateSignInFields(
+    { email: loginEmail, password: loginPassword },
+    language,
+  );
+  const registerValidation = validateRegisterFields(
+    {
+      fullName: registerFullName,
+      email: registerEmail,
+      password: registerPassword,
+      confirmPassword: registerConfirmPassword,
+    },
+    language,
+  );
+  const forgotValidation = validateForgotPasswordEmail(forgotEmail, language);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErrorMsg(null);
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? 'Invalid credentials');
+    setLoginTouched({ email: true, password: true });
+
+    if (!signInValidation.isValid) {
+      setErrorMsg(
+        signInValidation.errors.email ?? signInValidation.errors.password ?? 'Invalid credentials',
+      );
       return;
     }
-    if (!webSupabase) {
-      setErrorMsg('Supabase client keys (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured.');
-      return;
-    }
+
     setBusy(true);
-    const { error } = await webSupabase.auth.signInWithPassword(parsed.data);
-    setBusy(false);
-    if (error) {
-      setErrorMsg(error.message);
-      return;
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setErrorMsg('Supabase client keys (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured.');
+        return;
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: signInValidation.normalizedEmail,
+        password: loginPassword,
+      });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setLoginPassword('');
+      setLoginTouched({ email: false, password: false });
+      await onSessionRefresh();
+      setScreen('home');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in right now.');
+    } finally {
+      setBusy(false);
     }
-    await onSessionRefresh();
-    setScreen('home');
   };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErrorMsg(null);
-    const parsed = registerSchema.safeParse({
-      fullName,
-      email,
-      password,
-      confirmPassword,
-      preferredLanguage: language,
+    setRegisterTouched({
+      fullName: true,
+      email: true,
+      password: true,
+      confirmPassword: true,
     });
-    if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? 'Please verify your registration fields');
+
+    if (!registerValidation.isValid) {
+      setErrorMsg(
+        registerValidation.errors.fullName ??
+          registerValidation.errors.email ??
+          registerValidation.errors.password ??
+          registerValidation.errors.confirmPassword ??
+          'Please verify your registration fields',
+      );
       return;
     }
-    if (!webSupabase) {
-      setErrorMsg('Supabase client keys (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured.');
-      return;
-    }
+
     setBusy(true);
-    const { data, error } = await webSupabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: { full_name: parsed.data.fullName, preferred_language: language },
-      },
-    });
-    setBusy(false);
-    if (error) {
-      setErrorMsg(error.message);
-      return;
-    }
-    if (!data.session) {
-      setScreen('verify-email');
-    } else {
-      await onSessionRefresh();
-      setScreen('account-type');
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setErrorMsg('Supabase client keys (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured.');
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: registerValidation.normalizedEmail,
+        password: registerPassword,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: { full_name: registerValidation.normalizedFullName, preferred_language: language },
+        },
+      });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      if (!data.session) {
+        setLoginEmail(registerValidation.normalizedEmail);
+        setScreen('verify-email');
+      } else {
+        setRegisterPassword('');
+        setRegisterConfirmPassword('');
+        await onSessionRefresh();
+        setScreen('account-type');
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to create your account right now.');
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErrorMsg(null);
     setFeedback(null);
-    if (!webSupabase) {
-      setErrorMsg('Supabase client keys are not configured.');
+    setForgotTouched(true);
+
+    if (!forgotValidation.isValid) {
+      setErrorMsg(forgotValidation.error ?? 'Please enter a valid email address.');
       return;
     }
+
     setBusy(true);
-    const { error } = await webSupabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin,
-    });
-    setBusy(false);
-    if (error) {
-      setErrorMsg(error.message);
-      return;
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setErrorMsg('Supabase client keys are not configured.');
+        return;
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        forgotValidation.normalizedEmail,
+        {
+          redirectTo: window.location.origin,
+        },
+      );
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setFeedback('Password recovery email sent if the account exists.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to send recovery email.');
+    } finally {
+      setBusy(false);
     }
-    setFeedback('Password recovery email sent if the account exists.');
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErrorMsg(null);
-    if (!webSupabase || !session) {
+    const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!supabase || !session) {
       setErrorMsg('An active recovery session from your email link is required.');
       return;
     }
     setBusy(true);
-    const { error } = await webSupabase.auth.updateUser({ password });
-    setBusy(false);
-    if (error) {
-      setErrorMsg(error.message);
-      return;
+    try {
+      const { error } = await supabase.auth.updateUser({ password: resetPassword });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setResetPassword('');
+      setFeedback('Password updated.');
+      setScreen('home');
+    } finally {
+      setBusy(false);
     }
-    setFeedback('Password updated.');
-    setScreen('home');
   };
 
   const handleAdoptCategory = async (category: AccountCategory) => {
     setErrorMsg(null);
     setFeedback(null);
     setSelectedCategory(category);
-    if (!webSupabase || !session) return;
+    const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!supabase || !session) return;
     setBusy(true);
-    const { error } = await webSupabase.rpc('adopt_account_category', {
-      target_category: category,
-    });
-    setBusy(false);
-    if (error) {
-      setErrorMsg(formatClientDbError(error.message));
-      return;
+    try {
+      const { error } = await supabase.rpc('adopt_account_category', {
+        target_category: category,
+      });
+      if (error) {
+        setErrorMsg(formatClientDbError(error.message));
+        return;
+      }
+      await onSessionRefresh();
+      setFeedback(`Category updated to ${category.replace(/_/g, ' ')}.`);
+    } finally {
+      setBusy(false);
     }
-    await onSessionRefresh();
-    setFeedback(`Category updated to ${category.replace(/_/g, ' ')}.`);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -307,51 +414,55 @@ export function MobilePreview({
       setErrorMsg(parsed.error.issues[0]?.message ?? 'Invalid profile fields');
       return;
     }
-    if (!webSupabase || !session) {
+    const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!supabase || !session) {
       setErrorMsg('Sign in required to save profile.');
       return;
     }
     setBusy(true);
-    const [{ data: regRow }, { data: cityRow }] = await Promise.all([
-      webSupabase.from('regions').select('id').eq('code', parsed.data.regionCode).maybeSingle(),
-      webSupabase.from('cities').select('id').eq('slug', parsed.data.citySlug).maybeSingle(),
-    ]);
+    try {
+      const [{ data: regRow }, { data: cityRow }] = await Promise.all([
+        supabase.from('regions').select('id').eq('code', parsed.data.regionCode).maybeSingle(),
+        supabase.from('cities').select('id').eq('slug', parsed.data.citySlug).maybeSingle(),
+      ]);
 
-    const updatePayload = {
-      full_name: parsed.data.fullName,
-      phone_number: parsed.data.phoneNumber,
-      region_id: regRow?.id ?? null,
-      city_id: cityRow?.id ?? null,
-      preferred_language: parsed.data.preferredLanguage,
-      onboarding_completed: true,
-    };
+      const updatePayload = {
+        full_name: parsed.data.fullName,
+        phone_number: parsed.data.phoneNumber,
+        region_id: regRow?.id ?? null,
+        city_id: cityRow?.id ?? null,
+        preferred_language: parsed.data.preferredLanguage,
+        onboarding_completed: true,
+      };
 
-    let { data: updatedRows, error } = await webSupabase
-      .from('profiles')
-      .update(updatePayload)
-      .eq('id', session.user.id)
-      .select('id');
-
-    if (!error && (!updatedRows || updatedRows.length === 0)) {
-      await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      const retry = await webSupabase
+      let { data: updatedRows, error } = await supabase
         .from('profiles')
         .update(updatePayload)
         .eq('id', session.user.id)
         .select('id');
-      updatedRows = retry.data;
-      error = retry.error;
-    }
 
-    setBusy(false);
-    if (error) {
-      setErrorMsg(formatClientDbError(error.message));
-      return;
+      if (!error && (!updatedRows || updatedRows.length === 0)) {
+        await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const retry = await supabase
+          .from('profiles')
+          .update(updatePayload)
+          .eq('id', session.user.id)
+          .select('id');
+        updatedRows = retry.data;
+        error = retry.error;
+      }
+
+      if (error) {
+        setErrorMsg(formatClientDbError(error.message));
+        return;
+      }
+      await onSessionRefresh();
+      setScreen('home');
+    } finally {
+      setBusy(false);
     }
-    await onSessionRefresh();
-    setScreen('home');
   };
 
   const isTabScreen = ['home', 'explore', 'saved', 'messages', 'profile'].includes(screen);
@@ -368,7 +479,7 @@ export function MobilePreview({
             Preview the 10 Phase 1 mobile screens implemented in <code className="font-mono text-xs">/mobile/app/</code>. Protected screens enforce real Supabase authentication.
           </p>
 
-          {!isWebSupabaseConfigured && (
+          {!supabaseState.checking && !supabaseState.configured && (
             <div className="mt-4 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs text-[#4F5B54]">
               Supabase client variables are unset. You can inspect public screens (Splash, Onboarding, Auth UI) now; connect{' '}
               <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
@@ -520,7 +631,7 @@ export function MobilePreview({
                 )}
 
                 {screen === 'login' && (
-                  <form onSubmit={handleLogin} className="space-y-4">
+                  <form onSubmit={handleLogin} noValidate className="space-y-4">
                     <div>
                       <h3 className="font-display text-2xl font-bold text-[#141A17]">
                         {t.auth.loginTitle}
@@ -533,28 +644,49 @@ export function MobilePreview({
                       <input
                         type="email"
                         required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        value={loginEmail}
+                        onChange={(e) => {
+                          setLoginEmail(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
                         className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm text-[#141A17]"
                       />
+                      {signInValidation.errors.email &&
+                        (loginTouched.email || loginEmail.trim().length > 0) && (
+                          <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                            {signInValidation.errors.email}
+                          </span>
+                        )}
                     </label>
                     <label className="block text-xs font-medium text-[#4F5B54]">
                       {t.auth.passwordLabel}
                       <input
                         type="password"
                         required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="current-password"
+                        value={loginPassword}
+                        onChange={(e) => {
+                          setLoginPassword(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
                         className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm text-[#141A17]"
                       />
+                      {signInValidation.errors.password && loginTouched.password && (
+                        <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                          {signInValidation.errors.password}
+                        </span>
+                      )}
                     </label>
 
                     {errorMsg && <p className="text-xs font-medium text-[#B91C1C]">{errorMsg}</p>}
 
                     <button
                       type="submit"
-                      disabled={busy}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:opacity-50"
+                      disabled={busy || !signInValidation.isValid}
+                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busy ? '...' : t.auth.signInCta}
                     </button>
@@ -562,14 +694,21 @@ export function MobilePreview({
                     <div className="flex items-center justify-between text-xs">
                       <button
                         type="button"
-                        onClick={() => setScreen('forgot-password')}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setForgotEmail(loginEmail.trim());
+                          setScreen('forgot-password');
+                        }}
                         className="font-medium text-[#0F3D2E]"
                       >
                         {t.auth.forgotLink}
                       </button>
                       <button
                         type="button"
-                        onClick={() => setScreen('register')}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setScreen('register');
+                        }}
                         className="font-medium text-[#4F5B54]"
                       >
                         {t.auth.registerCta}
@@ -582,7 +721,7 @@ export function MobilePreview({
                 )}
 
                 {screen === 'register' && (
-                  <form onSubmit={handleRegister} className="space-y-3.5">
+                  <form onSubmit={handleRegister} noValidate className="space-y-3.5">
                     <div>
                       <h3 className="font-display text-2xl font-bold text-[#141A17]">
                         {t.auth.registerTitle}
@@ -595,50 +734,131 @@ export function MobilePreview({
                       <input
                         type="text"
                         required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        autoComplete="name"
+                        value={registerFullName}
+                        onChange={(e) => {
+                          setRegisterFullName(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setRegisterTouched((prev) => ({ ...prev, fullName: true }))}
                         className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                       />
+                      {registerValidation.errors.fullName &&
+                        (registerTouched.fullName || registerFullName.trim().length > 0) && (
+                          <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                            {registerValidation.errors.fullName}
+                          </span>
+                        )}
                     </label>
                     <label className="block text-xs font-medium text-[#4F5B54]">
                       {t.auth.emailLabel}
                       <input
                         type="email"
                         required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        value={registerEmail}
+                        onChange={(e) => {
+                          setRegisterEmail(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setRegisterTouched((prev) => ({ ...prev, email: true }))}
                         className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                       />
+                      {registerValidation.errors.email &&
+                        (registerTouched.email || registerEmail.trim().length > 0) && (
+                          <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                            {registerValidation.errors.email}
+                          </span>
+                        )}
                     </label>
                     <label className="block text-xs font-medium text-[#4F5B54]">
                       {t.auth.passwordLabel}
                       <input
                         type="password"
                         required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="new-password"
+                        value={registerPassword}
+                        onChange={(e) => {
+                          setRegisterPassword(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setRegisterTouched((prev) => ({ ...prev, password: true }))}
                         className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                       />
+                      {registerValidation.errors.password &&
+                        (registerTouched.password || registerPassword.length > 0) && (
+                          <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                            {registerValidation.errors.password}
+                          </span>
+                        )}
                     </label>
                     <label className="block text-xs font-medium text-[#4F5B54]">
                       {t.auth.confirmPasswordLabel}
                       <input
                         type="password"
                         required
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        value={registerConfirmPassword}
+                        onChange={(e) => {
+                          setRegisterConfirmPassword(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() =>
+                          setRegisterTouched((prev) => ({ ...prev, confirmPassword: true }))
+                        }
                         className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                       />
+                      {registerValidation.errors.confirmPassword &&
+                        (registerTouched.confirmPassword || registerConfirmPassword.length > 0) && (
+                          <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                            {registerValidation.errors.confirmPassword}
+                          </span>
+                        )}
                     </label>
+
+                    <div className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-[11px] text-[#4F5B54]">
+                      <span className="font-medium text-[#141A17]">
+                        {language === 'fr' ? 'Mot de passe :' : 'Password rules:'}{' '}
+                      </span>
+                      <span
+                        className={
+                          registerValidation.passwordChecks.minLength
+                            ? 'text-[#0F3D2E]'
+                            : 'text-[#78837C]'
+                        }
+                      >
+                        8+ chars
+                      </span>
+                      {' · '}
+                      <span
+                        className={
+                          registerValidation.passwordChecks.hasUppercase
+                            ? 'text-[#0F3D2E]'
+                            : 'text-[#78837C]'
+                        }
+                      >
+                        A-Z
+                      </span>
+                      {' · '}
+                      <span
+                        className={
+                          registerValidation.passwordChecks.hasNumber
+                            ? 'text-[#0F3D2E]'
+                            : 'text-[#78837C]'
+                        }
+                      >
+                        0-9
+                      </span>
+                    </div>
 
                     {errorMsg && <p className="text-xs font-medium text-[#B91C1C]">{errorMsg}</p>}
 
                     <button
                       type="submit"
-                      disabled={busy}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      disabled={busy || !registerValidation.isValid}
+                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {t.auth.registerCta}
+                      {busy ? '...' : t.auth.registerCta}
                     </button>
                   </form>
                 )}
@@ -650,7 +870,7 @@ export function MobilePreview({
                     </h3>
                     <p className="text-sm text-[#4F5B54]">{t.auth.verifySubtitle}</p>
                     <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 font-mono text-xs text-[#0F3D2E]">
-                      {email || 'user@domain.cm'}
+                      {registerEmail || loginEmail || 'user@domain.cm'}
                     </div>
                     <button
                       type="button"
@@ -663,7 +883,7 @@ export function MobilePreview({
                 )}
 
                 {screen === 'forgot-password' && (
-                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                  <form onSubmit={handleForgotPassword} noValidate className="space-y-4">
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.forgotTitle}
                     </h3>
@@ -673,25 +893,35 @@ export function MobilePreview({
                       <input
                         type="email"
                         required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        value={forgotEmail}
+                        onChange={(e) => {
+                          setForgotEmail(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        onBlur={() => setForgotTouched(true)}
                         className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                       />
+                      {forgotValidation.error && (forgotTouched || forgotEmail.trim().length > 0) && (
+                        <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                          {forgotValidation.error}
+                        </span>
+                      )}
                     </label>
                     {errorMsg && <p className="text-xs text-[#B91C1C]">{errorMsg}</p>}
                     {feedback && <p className="text-xs text-[#15803D]">{feedback}</p>}
                     <button
                       type="submit"
-                      disabled={busy}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      disabled={busy || !forgotValidation.isValid}
+                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {t.auth.sendResetCta}
+                      {busy ? '...' : t.auth.sendResetCta}
                     </button>
                   </form>
                 )}
 
                 {screen === 'reset-password' && (
-                  <form onSubmit={handleResetPassword} className="space-y-4">
+                  <form onSubmit={handleResetPassword} noValidate className="space-y-4">
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.resetTitle}
                     </h3>
@@ -700,18 +930,18 @@ export function MobilePreview({
                       type="password"
                       required
                       placeholder="New password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      value={resetPassword}
+                      onChange={(e) => setResetPassword(e.target.value)}
                       className="min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
                     />
                     {errorMsg && <p className="text-xs text-[#B91C1C]">{errorMsg}</p>}
                     {feedback && <p className="text-xs text-[#15803D]">{feedback}</p>}
                     <button
                       type="submit"
-                      disabled={busy}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      disabled={busy || resetPassword.length < 8}
+                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {t.auth.updatePasswordCta}
+                      {busy ? '...' : t.auth.updatePasswordCta}
                     </button>
                   </form>
                 )}
@@ -1130,7 +1360,7 @@ export function MobilePreview({
                     <button
                       type="button"
                       onClick={async () => {
-                        await webSupabase?.auth.signOut();
+                        await getWebSupabaseClient()?.auth.signOut();
                         await onSessionRefresh();
                         setScreen('onboarding');
                       }}

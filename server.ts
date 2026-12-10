@@ -53,7 +53,7 @@ interface AuthenticatedRequest extends Request {
 function getServerSupabaseConfig() {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  const anonKey = process.env.VITE_SUPABASE_ANON_KEY || '';
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
   return { supabaseUrl, serviceRoleKey, anonKey };
 }
 
@@ -406,6 +406,19 @@ export function createApiApp(options: ApiAppOptions = {}) {
       supabaseAdminConfigured,
       schemaReady,
       ...(schemaMessage ? { schemaMessage } : {}),
+    });
+  });
+
+  app.get('/api/auth/public-config', (_req, res) => {
+    const { supabaseUrl, anonKey } = getServerSupabaseConfig();
+    const trimmedUrl = supabaseUrl.trim();
+    const trimmedAnonKey = anonKey.trim();
+    const validUrl = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : '';
+    const configured = Boolean(validUrl && trimmedAnonKey);
+    res.json({
+      configured,
+      supabaseUrl: configured ? validUrl : '',
+      supabaseAnonKey: configured ? trimmedAnonKey : '',
     });
   });
 

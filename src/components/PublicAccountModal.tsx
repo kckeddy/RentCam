@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { CheckCircle2, Lock, LogOut, ShieldCheck, UserCheck, X } from 'lucide-react';
-import { isWebSupabaseConfigured, webSupabase } from '../lib/supabase';
+import {
+  ensureWebSupabaseClient,
+  getWebSupabaseClient,
+  useWebSupabaseState,
+} from '../lib/supabase';
 import { CAMEROON_CITIES, CAMEROON_REGIONS } from '../../shared/constants/cameroon';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
@@ -17,10 +21,11 @@ import type {
 } from '../../shared/types/domain';
 import {
   detectCameroonMobileMoneyNetwork,
-  loginSchema,
   profileSetupSchema,
-  registerSchema,
   validateCountryPhoneNumber,
+  validateForgotPasswordEmail,
+  validateRegisterFields,
+  validateSignInFields,
 } from '../../shared/validation/cameroon';
 
 type AuthView = 'login' | 'register' | 'verify' | 'forgot';
@@ -45,13 +50,40 @@ export function PublicAccountModal({
   initialSection?: 'profile' | 'settings';
 }) {
   const t = getTranslations(language);
+  const supabaseState = useWebSupabaseState();
   const [accountSection, setAccountSection] = useState<'profile' | 'settings'>(initialSection);
 
   const [authView, setAuthView] = useState<AuthView>('login');
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Independent Sign In state
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginTouched, setLoginTouched] = useState<{ email: boolean; password: boolean }>({
+    email: false,
+    password: false,
+  });
+
+  // Independent Create Account state
+  const [registerFullName, setRegisterFullName] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
+  const [registerTouched, setRegisterTouched] = useState<{
+    fullName: boolean;
+    email: boolean;
+    password: boolean;
+    confirmPassword: boolean;
+  }>({
+    fullName: false,
+    email: false,
+    password: false,
+    confirmPassword: false,
+  });
+
+  // Forgot password state
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotTouched, setForgotTouched] = useState(false);
+
   const [authFeedback, setAuthFeedback] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -83,38 +115,97 @@ export function PublicAccountModal({
 
   if (!open) return null;
 
+  const signInValidation = validateSignInFields(
+    { email: loginEmail, password: loginPassword },
+    language,
+  );
+  const registerValidation = validateRegisterFields(
+    {
+      fullName: registerFullName,
+      email: registerEmail,
+      password: registerPassword,
+      confirmPassword: registerConfirmPassword,
+    },
+    language,
+  );
+  const forgotValidation = validateForgotPasswordEmail(forgotEmail, language);
+
   const regionCities = CAMEROON_CITIES.filter((c) => c.regionCode === editRegion);
-  const detectedMomo = editPhone ? detectCameroonMobileMoneyNetwork(validateCountryPhoneNumber(editPhone, 'CM').normalized) : null;
+  const detectedMomo = editPhone
+    ? detectCameroonMobileMoneyNetwork(validateCountryPhoneNumber(editPhone, 'CM').normalized)
+    : null;
+
+  const showLoginEmailError =
+    Boolean(signInValidation.errors.email) && (loginTouched.email || loginEmail.trim().length > 0);
+  const showLoginPasswordError =
+    Boolean(signInValidation.errors.password) && loginTouched.password;
+
+  const showRegFullNameError =
+    Boolean(registerValidation.errors.fullName) &&
+    (registerTouched.fullName || registerFullName.trim().length > 0);
+  const showRegEmailError =
+    Boolean(registerValidation.errors.email) &&
+    (registerTouched.email || registerEmail.trim().length > 0);
+  const showRegPasswordError =
+    Boolean(registerValidation.errors.password) &&
+    (registerTouched.password || registerPassword.length > 0);
+  const showRegConfirmError =
+    Boolean(registerValidation.errors.confirmPassword) &&
+    (registerTouched.confirmPassword || registerConfirmPassword.length > 0);
+
+  const switchAuthView = (nextView: AuthView) => {
+    setAuthView(nextView);
+    setAuthError(null);
+    setAuthFeedback(null);
+    if (nextView === 'forgot' && !forgotEmail.trim() && loginEmail.trim()) {
+      setForgotEmail(loginEmail.trim());
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setAuthError(null);
     setAuthFeedback(null);
+    setLoginTouched({ email: true, password: true });
 
-    if (!webSupabase) {
-      setAuthError('Supabase authentication client is not configured.');
-      return;
-    }
-
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setAuthError(parsed.error.issues[0]?.message ?? 'Invalid login credentials.');
+    if (!signInValidation.isValid) {
+      setAuthError(
+        signInValidation.errors.email ??
+          signInValidation.errors.password ??
+          'Please check your email and password.',
+      );
       return;
     }
 
     setSubmitting(true);
     try {
-      const { error } = await webSupabase.auth.signInWithPassword({
-        email: parsed.data.email,
-        password: parsed.data.password,
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setAuthError(
+          language === 'fr'
+            ? 'Le client d’authentification Supabase n’est pas encore configure.'
+            : 'Supabase authentication client is not configured.',
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: signInValidation.normalizedEmail,
+        password: loginPassword,
       });
       if (error) {
         setAuthError(error.message);
         return;
       }
       await onSessionRefresh();
-      setPassword('');
+      setLoginPassword('');
+      setLoginTouched({ email: false, password: false });
       onClose();
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to sign in right now. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -122,36 +213,47 @@ export function PublicAccountModal({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setAuthError(null);
     setAuthFeedback(null);
-
-    if (!webSupabase) {
-      setAuthError('Supabase authentication client is not configured.');
-      return;
-    }
-
-    const parsed = registerSchema.safeParse({
-      fullName,
-      email,
-      password,
-      confirmPassword,
-      preferredLanguage: language,
+    setRegisterTouched({
+      fullName: true,
+      email: true,
+      password: true,
+      confirmPassword: true,
     });
-    if (!parsed.success) {
-      setAuthError(parsed.error.issues[0]?.message ?? 'Please check your registration details.');
+
+    if (!registerValidation.isValid) {
+      setAuthError(
+        registerValidation.errors.fullName ??
+          registerValidation.errors.email ??
+          registerValidation.errors.password ??
+          registerValidation.errors.confirmPassword ??
+          'Please check your registration details.',
+      );
       return;
     }
 
     setSubmitting(true);
     try {
-      const { data, error } = await webSupabase.auth.signUp({
-        email: parsed.data.email,
-        password: parsed.data.password,
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setAuthError(
+          language === 'fr'
+            ? 'Le client d’authentification Supabase n’est pas encore configure.'
+            : 'Supabase authentication client is not configured.',
+        );
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email: registerValidation.normalizedEmail,
+        password: registerPassword,
         options: {
           emailRedirectTo: window.location.origin,
           data: {
-            full_name: parsed.data.fullName,
-            preferred_language: parsed.data.preferredLanguage,
+            full_name: registerValidation.normalizedFullName,
+            preferred_language: language,
             // Server trigger ignores any elevated role claims and defaults every signup to regular_user
           },
         },
@@ -162,11 +264,20 @@ export function PublicAccountModal({
       }
       if (data.session) {
         await onSessionRefresh();
+        setRegisterPassword('');
+        setRegisterConfirmPassword('');
         onClose();
       } else {
+        setLoginEmail(registerValidation.normalizedEmail);
         setAuthView('verify');
         setAuthFeedback(t.auth.verifySubtitle);
       }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to create your account right now. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -174,27 +285,43 @@ export function PublicAccountModal({
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setAuthError(null);
     setAuthFeedback(null);
-    if (!webSupabase) {
-      setAuthError('Supabase authentication client is not configured.');
-      return;
-    }
-    if (!email.trim()) {
-      setAuthError('Please enter your email address.');
+    setForgotTouched(true);
+
+    if (!forgotValidation.isValid) {
+      setAuthError(forgotValidation.error ?? 'Please enter a valid email address.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const { error } = await webSupabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: window.location.origin,
-      });
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setAuthError(
+          language === 'fr'
+            ? 'Le client d’authentification Supabase n’est pas encore configure.'
+            : 'Supabase authentication client is not configured.',
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        forgotValidation.normalizedEmail,
+        {
+          redirectTo: window.location.origin,
+        },
+      );
       if (error) {
         setAuthError(error.message);
         return;
       }
       setAuthFeedback(t.auth.forgotSubtitle);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to send reset link. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -202,7 +329,8 @@ export function PublicAccountModal({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!webSupabase || !session?.user?.id) return;
+    const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!supabase || !session?.user?.id) return;
     setProfileError(null);
     setProfileFeedback(null);
 
@@ -228,11 +356,11 @@ export function PublicAccountModal({
     setSavingProfile(true);
     try {
       const [{ data: regionRow }, { data: cityRow }] = await Promise.all([
-        webSupabase.from('regions').select('id').eq('code', parsed.data.regionCode).maybeSingle(),
-        webSupabase.from('cities').select('id').eq('slug', parsed.data.citySlug).maybeSingle(),
+        supabase.from('regions').select('id').eq('code', parsed.data.regionCode).maybeSingle(),
+        supabase.from('cities').select('id').eq('slug', parsed.data.citySlug).maybeSingle(),
       ]);
 
-      const { error } = await webSupabase
+      const { error } = await supabase
         .from('profiles')
         .update({
           full_name: parsed.data.fullName,
@@ -257,13 +385,14 @@ export function PublicAccountModal({
   };
 
   const handleAdoptCategory = async (category: AccountCategory) => {
-    if (!webSupabase || !session?.user?.id) return;
+    const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!supabase || !session?.user?.id) return;
     if (!SELF_SERVICE_CATEGORIES.includes(category)) return;
     setProfileError(null);
     setProfileFeedback(null);
     setSavingProfile(true);
     try {
-      const { error } = await webSupabase.rpc('adopt_account_category', {
+      const { error } = await supabase.rpc('adopt_account_category', {
         target_category: category,
       });
       if (error) {
@@ -319,7 +448,7 @@ export function PublicAccountModal({
           </button>
         </div>
 
-        {!isWebSupabaseConfigured && (
+        {!supabaseState.checking && !supabaseState.configured && (
           <div className="mt-4 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs text-[#4F5B54]">
             Configure <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
             <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to enable account sign-in.
@@ -331,11 +460,7 @@ export function PublicAccountModal({
             <div className="flex gap-1 rounded-lg bg-[#EFECE6] p-1">
               <button
                 type="button"
-                onClick={() => {
-                  setAuthView('login');
-                  setAuthError(null);
-                  setAuthFeedback(null);
-                }}
+                onClick={() => switchAuthView('login')}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
                   authView === 'login' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4F5B54]'
                 }`}
@@ -344,11 +469,7 @@ export function PublicAccountModal({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setAuthView('register');
-                  setAuthError(null);
-                  setAuthFeedback(null);
-                }}
+                onClick={() => switchAuthView('register')}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
                   authView === 'register' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4F5B54]'
                 }`}
@@ -358,36 +479,72 @@ export function PublicAccountModal({
             </div>
 
             {authView === 'login' && (
-              <form onSubmit={handleLogin} className="space-y-3.5">
+              <form onSubmit={handleLogin} noValidate className="space-y-3.5">
                 <label className="block text-xs font-medium text-[#4F5B54]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    value={loginEmail}
+                    aria-invalid={showLoginEmailError}
+                    onChange={(e) => {
+                      setLoginEmail(e.target.value);
+                      setAuthError(null);
+                    }}
+                    onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
                     placeholder="name@example.cm"
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      showLoginEmailError
+                        ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    }`}
                   />
+                  {showLoginEmailError && (
+                    <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                      {signInValidation.errors.email}
+                    </span>
+                  )}
                 </label>
+
                 <label className="block text-xs font-medium text-[#4F5B54]">
                   {t.auth.passwordLabel}
                   <input
                     type="password"
                     required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    autoComplete="current-password"
+                    value={loginPassword}
+                    aria-invalid={showLoginPasswordError}
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
+                      setAuthError(null);
+                    }}
+                    onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      showLoginPasswordError
+                        ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    }`}
                   />
+                  {showLoginPasswordError && (
+                    <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                      {signInValidation.errors.password}
+                    </span>
+                  )}
                 </label>
 
-                {authError && <p className="text-xs font-medium text-[#B91C1C]">{authError}</p>}
+                {authError && (
+                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                    {authError}
+                  </p>
+                )}
                 {authFeedback && <p className="text-xs font-medium text-[#0F3D2E]">{authFeedback}</p>}
 
                 <button
                   type="submit"
-                  disabled={submitting || !isWebSupabaseConfigured}
-                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  data-testid="public-sign-in-submit"
+                  disabled={submitting || !signInValidation.isValid}
+                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? '...' : t.auth.signInCta}
                 </button>
@@ -395,11 +552,7 @@ export function PublicAccountModal({
                 <div className="flex items-center justify-between pt-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => {
-                      setAuthView('forgot');
-                      setAuthError(null);
-                      setAuthFeedback(null);
-                    }}
+                    onClick={() => switchAuthView('forgot')}
                     className="font-medium text-[#0F3D2E] hover:underline"
                   >
                     {t.auth.forgotLink}
@@ -413,58 +566,166 @@ export function PublicAccountModal({
             )}
 
             {authView === 'register' && (
-              <form onSubmit={handleRegister} className="space-y-3.5">
+              <form onSubmit={handleRegister} noValidate className="space-y-3.5">
                 <label className="block text-xs font-medium text-[#4F5B54]">
                   {t.auth.fullNameLabel}
                   <input
                     type="text"
                     required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    autoComplete="name"
+                    value={registerFullName}
+                    aria-invalid={showRegFullNameError}
+                    onChange={(e) => {
+                      setRegisterFullName(e.target.value);
+                      setAuthError(null);
+                    }}
+                    onBlur={() => setRegisterTouched((prev) => ({ ...prev, fullName: true }))}
                     placeholder="Jean Mbarga"
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      showRegFullNameError
+                        ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    }`}
                   />
+                  {showRegFullNameError && (
+                    <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                      {registerValidation.errors.fullName}
+                    </span>
+                  )}
                 </label>
+
                 <label className="block text-xs font-medium text-[#4F5B54]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    value={registerEmail}
+                    aria-invalid={showRegEmailError}
+                    onChange={(e) => {
+                      setRegisterEmail(e.target.value);
+                      setAuthError(null);
+                    }}
+                    onBlur={() => setRegisterTouched((prev) => ({ ...prev, email: true }))}
                     placeholder="jean@example.cm"
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      showRegEmailError
+                        ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    }`}
                   />
+                  {showRegEmailError && (
+                    <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                      {registerValidation.errors.email}
+                    </span>
+                  )}
                 </label>
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block text-xs font-medium text-[#4F5B54]">
                     {t.auth.passwordLabel}
                     <input
                       type="password"
                       required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                      autoComplete="new-password"
+                      value={registerPassword}
+                      aria-invalid={showRegPasswordError}
+                      onChange={(e) => {
+                        setRegisterPassword(e.target.value);
+                        setAuthError(null);
+                      }}
+                      onBlur={() => setRegisterTouched((prev) => ({ ...prev, password: true }))}
+                      className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                        showRegPasswordError
+                          ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                          : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                      }`}
                     />
+                    {showRegPasswordError && (
+                      <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                        {registerValidation.errors.password}
+                      </span>
+                    )}
                   </label>
+
                   <label className="block text-xs font-medium text-[#4F5B54]">
                     {t.auth.confirmPasswordLabel}
                     <input
                       type="password"
                       required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                      autoComplete="new-password"
+                      value={registerConfirmPassword}
+                      aria-invalid={showRegConfirmError}
+                      onChange={(e) => {
+                        setRegisterConfirmPassword(e.target.value);
+                        setAuthError(null);
+                      }}
+                      onBlur={() =>
+                        setRegisterTouched((prev) => ({ ...prev, confirmPassword: true }))
+                      }
+                      className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                        showRegConfirmError
+                          ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                          : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                      }`}
                     />
+                    {showRegConfirmError && (
+                      <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                        {registerValidation.errors.confirmPassword}
+                      </span>
+                    )}
                   </label>
                 </div>
 
-                {authError && <p className="text-xs font-medium text-[#B91C1C]">{authError}</p>}
+                <div className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] px-3 py-2 text-[11px] text-[#4F5B54]">
+                  <p className="font-medium text-[#141A17]">
+                    {language === 'fr' ? 'Exigences du mot de passe :' : 'Password requirements:'}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    <span
+                      className={
+                        registerValidation.passwordChecks.minLength
+                          ? 'font-medium text-[#0F3D2E]'
+                          : 'text-[#78837C]'
+                      }
+                    >
+                      {registerValidation.passwordChecks.minLength ? '✓ ' : '• '}
+                      {language === 'fr' ? '8+ caracteres' : '8+ characters'}
+                    </span>
+                    <span
+                      className={
+                        registerValidation.passwordChecks.hasUppercase
+                          ? 'font-medium text-[#0F3D2E]'
+                          : 'text-[#78837C]'
+                      }
+                    >
+                      {registerValidation.passwordChecks.hasUppercase ? '✓ ' : '• '}
+                      {language === 'fr' ? '1 majuscule' : '1 uppercase'}
+                    </span>
+                    <span
+                      className={
+                        registerValidation.passwordChecks.hasNumber
+                          ? 'font-medium text-[#0F3D2E]'
+                          : 'text-[#78837C]'
+                      }
+                    >
+                      {registerValidation.passwordChecks.hasNumber ? '✓ ' : '• '}
+                      {language === 'fr' ? '1 chiffre' : '1 number'}
+                    </span>
+                  </div>
+                </div>
+
+                {authError && (
+                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                    {authError}
+                  </p>
+                )}
 
                 <button
                   type="submit"
-                  disabled={submitting || !isWebSupabaseConfigured}
-                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  data-testid="public-create-account-submit"
+                  disabled={submitting || !registerValidation.isValid}
+                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? '...' : t.auth.registerCta}
                 </button>
@@ -480,7 +741,7 @@ export function PublicAccountModal({
                 <p>{authFeedback || t.auth.verifySubtitle}</p>
                 <button
                   type="button"
-                  onClick={() => setAuthView('login')}
+                  onClick={() => switchAuthView('login')}
                   className="rounded-lg bg-[#0F3D2E] px-3.5 py-2 font-semibold text-white"
                 >
                   {t.auth.signInCta}
@@ -489,31 +750,49 @@ export function PublicAccountModal({
             )}
 
             {authView === 'forgot' && (
-              <form onSubmit={handleForgotPassword} className="space-y-3.5">
+              <form onSubmit={handleForgotPassword} noValidate className="space-y-3.5">
                 <p className="text-xs text-[#4F5B54]">{t.auth.forgotSubtitle}</p>
                 <label className="block text-xs font-medium text-[#4F5B54]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    value={forgotEmail}
+                    aria-invalid={
+                      Boolean(forgotValidation.error) &&
+                      (forgotTouched || forgotEmail.trim().length > 0)
+                    }
+                    onChange={(e) => {
+                      setForgotEmail(e.target.value);
+                      setAuthError(null);
+                    }}
+                    onBlur={() => setForgotTouched(true)}
                     className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
                   />
+                  {forgotValidation.error && (forgotTouched || forgotEmail.trim().length > 0) && (
+                    <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
+                      {forgotValidation.error}
+                    </span>
+                  )}
                 </label>
-                {authError && <p className="text-xs font-medium text-[#B91C1C]">{authError}</p>}
+                {authError && (
+                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                    {authError}
+                  </p>
+                )}
                 {authFeedback && <p className="text-xs font-medium text-[#0F3D2E]">{authFeedback}</p>}
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+                    disabled={submitting || !forgotValidation.isValid}
+                    className="flex-1 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {t.auth.sendResetCta}
+                    {submitting ? '...' : t.auth.sendResetCta}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAuthView('login')}
+                    onClick={() => switchAuthView('login')}
                     className="rounded-lg border border-[#E2DFD7] px-4 py-2 text-xs font-semibold text-[#4F5B54]"
                   >
                     {t.auth.signInCta}
@@ -533,7 +812,10 @@ export function PublicAccountModal({
                     {profile?.verificationStatus ?? 'unverified'}
                   </span>
                   {publicRoles.map((role) => (
-                    <span key={role} className="rounded bg-white px-2 py-0.5 font-mono text-[10px] text-[#141A17] border border-[#E2DFD7]">
+                    <span
+                      key={role}
+                      className="rounded border border-[#E2DFD7] bg-white px-2 py-0.5 font-mono text-[10px] text-[#141A17]"
+                    >
                       {role}
                     </span>
                   ))}
@@ -542,7 +824,8 @@ export function PublicAccountModal({
               <button
                 type="button"
                 onClick={async () => {
-                  await webSupabase?.auth.signOut();
+                  const supabase = getWebSupabaseClient();
+                  await supabase?.auth.signOut();
                   await onSessionRefresh();
                   onClose();
                 }}
@@ -582,34 +865,34 @@ export function PublicAccountModal({
               <div>
                 <p className="text-xs font-semibold text-[#141A17]">{t.profileSetup.accountTypeTitle}</p>
                 <p className="mt-0.5 text-[11px] text-[#4F5B54]">{t.profileSetup.accountTypeSubtitle}</p>
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {SELF_SERVICE_CATEGORIES.map((cat) => {
-                  const meta = ACCOUNT_CATEGORY_METADATA[cat];
-                  const active = selectedCategory === cat || roles.includes(cat);
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      disabled={savingProfile}
-                      onClick={() => handleAdoptCategory(cat)}
-                      className={`rounded-lg border p-2.5 text-left transition-colors ${
-                        active
-                          ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                          : 'border-[#E2DFD7] bg-white hover:border-[#0F3D2E]/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#141A17]">
-                          {language === 'fr' ? meta.titleFr : meta.titleEn}
-                        </span>
-                        {active && <UserCheck className="h-3.5 w-3.5 text-[#0F3D2E]" />}
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-[#4F5B54]">
-                        {language === 'fr' ? meta.descriptionFr : meta.descriptionEn}
-                      </p>
-                    </button>
-                  );
-                })}
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {SELF_SERVICE_CATEGORIES.map((cat) => {
+                    const meta = ACCOUNT_CATEGORY_METADATA[cat];
+                    const active = selectedCategory === cat || roles.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        disabled={savingProfile}
+                        onClick={() => handleAdoptCategory(cat)}
+                        className={`rounded-lg border p-2.5 text-left transition-colors ${
+                          active
+                            ? 'border-[#0F3D2E] bg-[#EEF5F1]'
+                            : 'border-[#E2DFD7] bg-white hover:border-[#0F3D2E]/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#141A17]">
+                            {language === 'fr' ? meta.titleFr : meta.titleEn}
+                          </span>
+                          {active && <UserCheck className="h-3.5 w-3.5 text-[#0F3D2E]" />}
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[11px] text-[#4F5B54]">
+                          {language === 'fr' ? meta.descriptionFr : meta.descriptionEn}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

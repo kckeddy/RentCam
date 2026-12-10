@@ -3,7 +3,11 @@ import type { Session } from '@supabase/supabase-js';
 import { Menu, ShieldCheck } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { AdminConsole } from '../components/AdminConsole';
-import { webSupabase } from '../lib/supabase';
+import {
+  ensureWebSupabaseClient,
+  getWebSupabaseClient,
+  subscribeWebSupabaseChange,
+} from '../lib/supabase';
 import { hasAdminAccess } from '../../shared/security/rbac';
 import type { AppRole, SupportedLanguage } from '../../shared/types/domain';
 
@@ -49,13 +53,14 @@ export default function AdminApp() {
   const isAuthorizedAdmin = Boolean(session && hasAdminAccess(roles));
 
   const refreshAdminSession = useCallback(async () => {
-    if (!webSupabase) {
+    const client = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!client) {
       setSession(null);
       setRoles([]);
       return;
     }
 
-    const { data } = await webSupabase.auth.getSession();
+    const { data } = await client.auth.getSession();
     const activeSession = data.session;
     setSession(activeSession);
 
@@ -70,7 +75,7 @@ export default function AdminApp() {
       });
 
       if (res.status === 401) {
-        await webSupabase.auth.signOut().catch(() => undefined);
+        await client.auth.signOut().catch(() => undefined);
         setSession(null);
         setRoles([]);
         return;
@@ -89,12 +94,32 @@ export default function AdminApp() {
   }, []);
 
   useEffect(() => {
-    refreshAdminSession();
-    if (!webSupabase) return;
-    const { data: sub } = webSupabase.auth.onAuthStateChange(() => {
-      refreshAdminSession();
+    let active = true;
+    let unsubscribeAuth: (() => void) | null = null;
+
+    const bindAuth = async () => {
+      await refreshAdminSession();
+      if (!active) return;
+      const client = getWebSupabaseClient();
+      if (!client) return;
+      const { data: sub } = client.auth.onAuthStateChange(() => {
+        refreshAdminSession();
+      });
+      unsubscribeAuth = () => sub.subscription.unsubscribe();
+    };
+
+    void bindAuth();
+    const unsubscribeClient = subscribeWebSupabaseChange(() => {
+      if (!unsubscribeAuth && getWebSupabaseClient()) {
+        void bindAuth();
+      }
     });
-    return () => sub.subscription.unsubscribe();
+
+    return () => {
+      active = false;
+      unsubscribeClient();
+      unsubscribeAuth?.();
+    };
   }, [refreshAdminSession]);
 
   useEffect(() => {

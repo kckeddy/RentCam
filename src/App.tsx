@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js';
 import { Bell, CheckCheck, LifeBuoy, Menu, MessageSquare, User } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
-import { webSupabase } from './lib/supabase';
+import {
+  ensureWebSupabaseClient,
+  getWebSupabaseClient,
+  subscribeWebSupabaseChange,
+} from './lib/supabase';
 import { MarketplacePortal, type PortalNavigationRequest } from './components/MarketplacePortal';
 import { PublicAccountModal } from './components/PublicAccountModal';
 import { PublicBottomNav } from './components/navigation/PublicBottomNav';
@@ -80,14 +84,15 @@ export default function App() {
   const t = getTranslations(language);
 
   const refreshSessionState = useCallback(async () => {
-    if (!webSupabase) {
+    const client = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+    if (!client) {
       setSession(null);
       setProfile(null);
       setRoles([]);
       return;
     }
 
-    const { data } = await webSupabase.auth.getSession();
+    const { data } = await client.auth.getSession();
     const activeSession = data.session;
     setSession(activeSession);
 
@@ -102,7 +107,7 @@ export default function App() {
     });
 
     if (res.status === 401 || res.status === 403) {
-      await webSupabase.auth.signOut().catch(() => undefined);
+      await client.auth.signOut().catch(() => undefined);
       setSession(null);
       setProfile(null);
       setRoles([]);
@@ -138,15 +143,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refreshSessionState();
-    if (!webSupabase) return;
-    const { data: sub } = webSupabase.auth.onAuthStateChange((_ev, nextSession) => {
-      refreshSessionState();
-      if (nextSession && pendingListRedirect) {
-        setAccountModalOpen(false);
+    let active = true;
+    let unsubscribeAuth: (() => void) | null = null;
+
+    const bindAuth = async () => {
+      await refreshSessionState();
+      if (!active) return;
+      const client = getWebSupabaseClient();
+      if (!client) return;
+      const { data: sub } = client.auth.onAuthStateChange((_ev, nextSession) => {
+        refreshSessionState();
+        if (nextSession && pendingListRedirect) {
+          setAccountModalOpen(false);
+        }
+      });
+      unsubscribeAuth = () => sub.subscription.unsubscribe();
+    };
+
+    void bindAuth();
+    const unsubscribeClient = subscribeWebSupabaseChange(() => {
+      if (!unsubscribeAuth && getWebSupabaseClient()) {
+        void bindAuth();
       }
     });
-    return () => sub.subscription.unsubscribe();
+
+    return () => {
+      active = false;
+      unsubscribeClient();
+      unsubscribeAuth?.();
+    };
   }, [pendingListRedirect, refreshSessionState]);
 
   const loadHeaderUnreadCounts = useCallback(async () => {
@@ -181,7 +206,7 @@ export default function App() {
   }, [loadHeaderUnreadCounts]);
 
   useEffect(() => {
-    const supabase = webSupabase;
+    const supabase = getWebSupabaseClient();
     if (!supabase || !session?.user?.id) return;
     const channel = supabase
       .channel(`rentcam-bell-${session.user.id}`)
