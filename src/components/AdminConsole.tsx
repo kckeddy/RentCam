@@ -5,6 +5,7 @@ import {
   BarChart3,
   Building2,
   Calendar,
+  CheckCircle2,
   CheckSquare,
   CreditCard,
   FileBarChart,
@@ -42,6 +43,7 @@ import { AdminBottomNav } from '../admin/components/AdminBottomNav';
 import { AdminSidebarNav } from '../admin/components/AdminSidebarNav';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
+  buildAdminAuthPath,
   buildAdminPath,
   parseAdminLocation,
   resolveActiveAdminBottomNav,
@@ -177,6 +179,9 @@ export function AdminConsole({
   drawerOpen = false,
   onOpenDrawer,
   onCloseDrawer,
+  statusNotice = null,
+  onClearStatusNotice,
+  onOpenForgotPassword,
 }: {
   language: SupportedLanguage;
   session: Session | null;
@@ -185,6 +190,9 @@ export function AdminConsole({
   drawerOpen?: boolean;
   onOpenDrawer?: () => void;
   onCloseDrawer?: () => void;
+  statusNotice?: string | null;
+  onClearStatusNotice?: () => void;
+  onOpenForgotPassword?: () => void;
 }) {
   const t = getTranslations(language);
   const initialParsed = useMemo(() => {
@@ -897,6 +905,17 @@ export function AdminConsole({
           </h2>
           <p className="mt-1.5 text-sm text-[#4F5B54]">{t.admin.signInSubtitle}</p>
 
+          {statusNotice && (
+            <div
+              role="status"
+              data-testid="admin-sign-in-notice"
+              className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#0F3D2E]/25 bg-[#EEF5F1] p-4 text-xs leading-relaxed text-[#0F3D2E]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{statusNotice}</span>
+            </div>
+          )}
+
           {!supabaseState.checking && !supabaseState.configured && (
             <div className="mt-5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs leading-relaxed text-[#4F5B54]">
               <p className="font-semibold text-[#141A17]">Supabase credentials not configured</p>
@@ -959,9 +978,37 @@ export function AdminConsole({
               )}
             </label>
 
-            <label className="block text-xs font-medium text-[#4F5B54]">
-              Password
+            <div className="block text-xs font-medium text-[#4F5B54]">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="admin-sign-in-password">Password</label>
+                <a
+                  href={
+                    typeof window !== 'undefined'
+                      ? buildAdminAuthPath('forgot-password', window.location.pathname)
+                      : '/forgot-password'
+                  }
+                  data-testid="admin-forgot-password-link"
+                  onClick={(e) => {
+                    if (
+                      !onOpenForgotPassword ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey ||
+                      e.button !== 0
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    onOpenForgotPassword();
+                  }}
+                  className="text-xs font-semibold text-[#0F3D2E] hover:underline"
+                >
+                  {t.auth.forgotLink}
+                </a>
+              </div>
               <input
+                id="admin-sign-in-password"
                 type="password"
                 required
                 autoComplete="current-password"
@@ -970,6 +1017,7 @@ export function AdminConsole({
                 onChange={(e) => {
                   setPassword(e.target.value);
                   setAuthError(null);
+                  onClearStatusNotice?.();
                 }}
                 onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
                 className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
@@ -983,7 +1031,7 @@ export function AdminConsole({
                   {signInValidation.errors.password}
                 </span>
               )}
-            </label>
+            </div>
 
             {authError && (
               <p role="alert" className="text-xs font-medium text-[#B91C1C]">

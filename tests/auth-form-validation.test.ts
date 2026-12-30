@@ -4,12 +4,23 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiApp } from '../server';
+import {
+  AdminForgotPasswordPage,
+  AdminResetPasswordPage,
+} from '../src/admin/components/AdminPasswordRecovery';
 import { PublicAccountModal } from '../src/components/PublicAccountModal';
+import {
+  ADMIN_PASSWORD_RESET_REDIRECT_URL,
+  buildAdminAuthPath,
+  resolveAdminAuthRoute,
+} from '../shared/navigation/navigationConfig';
+import { resolveServeSurface } from '../shared/security/portalConfig';
 import {
   loginSchema,
   registerSchema,
   validateForgotPasswordEmail,
   validateRegisterFields,
+  validateResetPasswordFields,
   validateSignInFields,
 } from '../shared/validation/cameroon';
 
@@ -235,5 +246,122 @@ describe('Authentication Form Validation, Independent Modes & Runtime Config', (
       const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf-8');
       expect(src).toContain('validateRegisterFields');
     }
+  });
+
+  it('validates admin password reset fields, routes, redirect URL, and UI components securely', () => {
+    // Exact configured Cloudflare Pages admin reset redirect URL
+    expect(ADMIN_PASSWORD_RESET_REDIRECT_URL).toBe(
+      'https://rentcam-admin.pages.dev/reset-password',
+    );
+
+    // Route parsing & path building for standalone admin portal and dual-mode preview
+    expect(resolveAdminAuthRoute('/')).toBe('signin');
+    expect(resolveAdminAuthRoute('/admin')).toBe('signin');
+    expect(resolveAdminAuthRoute('/forgot-password')).toBe('forgot-password');
+    expect(resolveAdminAuthRoute('/admin/forgot-password/')).toBe('forgot-password');
+    expect(resolveAdminAuthRoute('/reset-password')).toBe('reset-password');
+    expect(resolveAdminAuthRoute('/admin/reset-password/')).toBe('reset-password');
+
+    expect(buildAdminAuthPath('forgot-password', '/')).toBe('/forgot-password');
+    expect(buildAdminAuthPath('reset-password', '/')).toBe('/reset-password');
+    expect(buildAdminAuthPath('signin', '/reset-password')).toBe('/');
+    expect(buildAdminAuthPath('forgot-password', '/admin')).toBe('/admin/forgot-password');
+    expect(buildAdminAuthPath('reset-password', '/admin/forgot-password')).toBe('/admin/reset-password');
+    expect(buildAdminAuthPath('signin', '/admin/reset-password')).toBe('/admin');
+
+    // Portal surface check: standalone admin target serves /reset-password and /forgot-password
+    expect(resolveServeSurface({ appTarget: 'admin', pathname: '/reset-password' })).toBe('admin');
+    expect(resolveServeSurface({ appTarget: 'admin', pathname: '/forgot-password' })).toBe('admin');
+    expect(resolveServeSurface({ appTarget: 'dual', pathname: '/admin/reset-password' })).toBe('admin');
+    expect(resolveServeSurface({ appTarget: 'dual', pathname: '/admin/forgot-password' })).toBe('admin');
+
+    // Reset password validation rules
+    const empty = validateResetPasswordFields({ password: '', confirmPassword: '' }, 'en');
+    expect(empty.isValid).toBe(false);
+    expect(empty.errors.password).toBe('New password is required.');
+    expect(empty.errors.confirmPassword).toBe('Please confirm your new password.');
+
+    const short = validateResetPasswordFields({ password: 'Ab1', confirmPassword: 'Ab1' }, 'en');
+    expect(short.isValid).toBe(false);
+    expect(short.passwordChecks.minLength).toBe(false);
+    expect(short.errors.password).toBe('Password must be at least 8 characters.');
+
+    const noUpper = validateResetPasswordFields(
+      { password: 'password1', confirmPassword: 'password1' },
+      'en',
+    );
+    expect(noUpper.isValid).toBe(false);
+    expect(noUpper.passwordChecks.hasUppercase).toBe(false);
+
+    const noNumber = validateResetPasswordFields(
+      { password: 'PasswordA', confirmPassword: 'PasswordA' },
+      'en',
+    );
+    expect(noNumber.isValid).toBe(false);
+    expect(noNumber.passwordChecks.hasNumber).toBe(false);
+
+    const mismatch = validateResetPasswordFields(
+      { password: 'Password1', confirmPassword: 'Password2' },
+      'fr',
+    );
+    expect(mismatch.isValid).toBe(false);
+    expect(mismatch.passwordChecks.matchesConfirm).toBe(false);
+    expect(mismatch.errors.confirmPassword).toContain('ne correspondent pas');
+
+    const valid = validateResetPasswordFields(
+      { password: 'StrongPassword237', confirmPassword: 'StrongPassword237' },
+      'en',
+    );
+    expect(valid.isValid).toBe(true);
+    expect(valid.errors).toEqual({});
+    expect(valid.passwordChecks).toEqual({
+      minLength: true,
+      hasUppercase: true,
+      hasNumber: true,
+      matchesConfirm: true,
+    });
+
+    // SSR rendering checks for dedicated admin password recovery pages
+    const forgotHtml = renderToStaticMarkup(
+      React.createElement(AdminForgotPasswordPage, {
+        language: 'en',
+        onBackToSignIn: () => {},
+      }),
+    );
+    expect(forgotHtml).toContain('data-testid="admin-forgot-password-submit"');
+    expect(forgotHtml).toContain('Reset your password');
+
+    const resetHtml = renderToStaticMarkup(
+      React.createElement(AdminResetPasswordPage, {
+        language: 'en',
+        session: null,
+        recoveryEventSeen: false,
+        onOpenForgotPassword: () => {},
+        onResetComplete: () => {},
+        onBackToSignIn: () => {},
+      }),
+    );
+    expect(resetHtml).toContain('Verifying your recovery link...');
+
+    // Verify AdminConsole sign-in page wires Forgot Password? link & success banner cleanly
+    const adminConsoleSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/AdminConsole.tsx'),
+      'utf-8',
+    );
+    expect(adminConsoleSrc).toContain('data-testid="admin-forgot-password-link"');
+    expect(adminConsoleSrc).toContain('t.auth.forgotLink');
+    expect(adminConsoleSrc).toContain('onOpenForgotPassword');
+    expect(adminConsoleSrc).toContain('data-testid="admin-sign-in-notice"');
+
+    // Verify recovery component uses Supabase Auth client directly without service-role secrets or permanent config locks
+    const recoverySrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/admin/components/AdminPasswordRecovery.tsx'),
+      'utf-8',
+    );
+    expect(recoverySrc).toContain('resetPasswordForEmail');
+    expect(recoverySrc).toContain('ADMIN_PASSWORD_RESET_REDIRECT_URL');
+    expect(recoverySrc).toContain('updateUser({ password })');
+    expect(recoverySrc).not.toContain('SERVICE_ROLE');
+    expect(recoverySrc).not.toMatch(/disabled=\{[^}]*!isWebSupabaseConfigured/);
   });
 });

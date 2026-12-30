@@ -4,10 +4,19 @@ import { Menu, ShieldCheck } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { AdminConsole } from '../components/AdminConsole';
 import {
+  AdminForgotPasswordPage,
+  AdminResetPasswordPage,
+} from './components/AdminPasswordRecovery';
+import {
   ensureWebSupabaseClient,
   getWebSupabaseClient,
   subscribeWebSupabaseChange,
 } from '../lib/supabase';
+import {
+  buildAdminAuthPath,
+  resolveAdminAuthRoute,
+  type AdminAuthRoute,
+} from '../../shared/navigation/navigationConfig';
 import { hasAdminAccess } from '../../shared/security/rbac';
 import type { AppRole, SupportedLanguage } from '../../shared/types/domain';
 
@@ -49,8 +58,24 @@ export default function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [authRoute, setAuthRoute] = useState<AdminAuthRoute>(() =>
+    typeof window !== 'undefined' ? resolveAdminAuthRoute(window.location.pathname) : 'signin',
+  );
+  const [recoveryEventSeen, setRecoveryEventSeen] = useState(false);
+  const [signInNotice, setSignInNotice] = useState<string | null>(null);
 
-  const isAuthorizedAdmin = Boolean(session && hasAdminAccess(roles));
+  const isAuthSubPage = authRoute === 'forgot-password' || authRoute === 'reset-password';
+  const isAuthorizedAdmin = Boolean(!isAuthSubPage && session && hasAdminAccess(roles));
+
+  const navigateAuthRoute = useCallback((nextRoute: AdminAuthRoute) => {
+    setAuthRoute(nextRoute);
+    if (typeof window !== 'undefined') {
+      const nextPath = buildAdminAuthPath(nextRoute, window.location.pathname);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({ authRoute: nextRoute }, '', nextPath);
+      }
+    }
+  }, []);
 
   const refreshAdminSession = useCallback(async () => {
     const client = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
@@ -65,6 +90,14 @@ export default function AdminApp() {
     setSession(activeSession);
 
     if (!activeSession?.access_token) {
+      setRoles([]);
+      return;
+    }
+
+    if (
+      typeof window !== 'undefined' &&
+      resolveAdminAuthRoute(window.location.pathname) === 'reset-password'
+    ) {
       setRoles([]);
       return;
     }
@@ -94,6 +127,19 @@ export default function AdminApp() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      const next = resolveAdminAuthRoute(window.location.pathname);
+      setAuthRoute(next);
+      if (next !== 'reset-password') {
+        setRecoveryEventSeen(false);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     let unsubscribeAuth: (() => void) | null = null;
 
@@ -102,7 +148,18 @@ export default function AdminApp() {
       if (!active) return;
       const client = getWebSupabaseClient();
       if (!client) return;
-      const { data: sub } = client.auth.onAuthStateChange(() => {
+      const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setRecoveryEventSeen(true);
+          setSession(nextSession);
+          setRoles([]);
+          navigateAuthRoute('reset-password');
+          return;
+        }
+        if (typeof window !== 'undefined' && resolveAdminAuthRoute(window.location.pathname) === 'reset-password') {
+          setSession(nextSession);
+          return;
+        }
         refreshAdminSession();
       });
       unsubscribeAuth = () => sub.subscription.unsubscribe();
@@ -120,7 +177,7 @@ export default function AdminApp() {
       unsubscribeClient();
       unsubscribeAuth?.();
     };
-  }, [refreshAdminSession]);
+  }, [navigateAuthRoute, refreshAdminSession]);
 
   useEffect(() => {
     if (!isAuthorizedAdmin) {
@@ -182,15 +239,52 @@ export default function AdminApp() {
           </header>
 
           <main className={`mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 ${isAuthorizedAdmin ? 'pb-24 lg:pb-10' : ''}`}>
-            <AdminConsole
-              language={language}
-              session={session}
-              roles={roles}
-              onSessionRefresh={refreshAdminSession}
-              drawerOpen={drawerOpen}
-              onOpenDrawer={() => setDrawerOpen(true)}
-              onCloseDrawer={() => setDrawerOpen(false)}
-            />
+            {authRoute === 'forgot-password' ? (
+              <AdminForgotPasswordPage
+                language={language}
+                onBackToSignIn={() => {
+                  setSignInNotice(null);
+                  navigateAuthRoute('signin');
+                }}
+              />
+            ) : authRoute === 'reset-password' ? (
+              <AdminResetPasswordPage
+                language={language}
+                session={session}
+                recoveryEventSeen={recoveryEventSeen}
+                onOpenForgotPassword={() => {
+                  setRecoveryEventSeen(false);
+                  navigateAuthRoute('forgot-password');
+                }}
+                onBackToSignIn={() => {
+                  setRecoveryEventSeen(false);
+                  navigateAuthRoute('signin');
+                }}
+                onResetComplete={(notice) => {
+                  setRecoveryEventSeen(false);
+                  setSession(null);
+                  setRoles([]);
+                  setSignInNotice(notice);
+                  navigateAuthRoute('signin');
+                }}
+              />
+            ) : (
+              <AdminConsole
+                language={language}
+                session={session}
+                roles={roles}
+                onSessionRefresh={refreshAdminSession}
+                drawerOpen={drawerOpen}
+                onOpenDrawer={() => setDrawerOpen(true)}
+                onCloseDrawer={() => setDrawerOpen(false)}
+                statusNotice={signInNotice}
+                onClearStatusNotice={() => setSignInNotice(null)}
+                onOpenForgotPassword={() => {
+                  setSignInNotice(null);
+                  navigateAuthRoute('forgot-password');
+                }}
+              />
+            )}
           </main>
 
           <footer className={`mt-10 border-t border-[#E2DFD7] bg-white lg:mt-16 ${isAuthorizedAdmin ? 'pb-24 lg:pb-5' : 'pb-5'}`}>

@@ -259,6 +259,73 @@ export function validateForgotPasswordEmail(
   return { isValid: true, normalizedEmail };
 }
 
+export interface ResetPasswordValidationResult {
+  isValid: boolean;
+  errors: {
+    password?: string;
+    confirmPassword?: string;
+  };
+  passwordChecks: {
+    minLength: boolean;
+    hasUppercase: boolean;
+    hasNumber: boolean;
+    matchesConfirm: boolean;
+  };
+}
+
+export function validateResetPasswordFields(
+  input: {
+    password: string;
+    confirmPassword: string;
+  },
+  language: 'en' | 'fr' = 'en',
+): ResetPasswordValidationResult {
+  const errors: ResetPasswordValidationResult['errors'] = {};
+  const passwordChecks = {
+    minLength: input.password.length >= 8,
+    hasUppercase: /[A-Z]/.test(input.password),
+    hasNumber: /[0-9]/.test(input.password),
+    matchesConfirm:
+      input.confirmPassword.length > 0 && input.password === input.confirmPassword,
+  };
+
+  if (!input.password) {
+    errors.password =
+      language === 'fr' ? 'Le nouveau mot de passe est requis.' : 'New password is required.';
+  } else if (!passwordChecks.minLength) {
+    errors.password =
+      language === 'fr'
+        ? 'Le mot de passe doit contenir au moins 8 caracteres.'
+        : 'Password must be at least 8 characters.';
+  } else if (!passwordChecks.hasUppercase) {
+    errors.password =
+      language === 'fr'
+        ? 'Ajoutez au moins une lettre majuscule.'
+        : 'Include at least one uppercase letter.';
+  } else if (!passwordChecks.hasNumber) {
+    errors.password =
+      language === 'fr' ? 'Ajoutez au moins un chiffre.' : 'Include at least one number.';
+  }
+
+  if (!input.confirmPassword) {
+    errors.confirmPassword =
+      language === 'fr'
+        ? 'Veuillez confirmer votre nouveau mot de passe.'
+        : 'Please confirm your new password.';
+  } else if (input.password !== input.confirmPassword) {
+    errors.confirmPassword =
+      language === 'fr'
+        ? 'Les mots de passe ne correspondent pas.'
+        : 'Passwords do not match.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    passwordChecks,
+  };
+}
+
 export const profileSetupSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
   phoneNumber: z.string().trim().min(9, 'Phone number is required'),

@@ -637,3 +637,31 @@ export function buildAdminPath(route: {
   if (bySection) return bySection.slug;
   return `/admin/${route.section}`;
 }
+
+export const ADMIN_PASSWORD_RESET_REDIRECT_URL =
+  'https://rentcam-admin.pages.dev/reset-password';
+
+export type AdminAuthRoute = 'signin' | 'forgot-password' | 'reset-password';
+
+export function resolveAdminAuthRoute(pathname: string): AdminAuthRoute {
+  const clean = ((pathname || '/').split('?')[0] || '/').replace(/\/+$/, '').toLowerCase() || '/';
+  if (clean === '/forgot-password' || clean === '/admin/forgot-password') {
+    return 'forgot-password';
+  }
+  if (clean === '/reset-password' || clean === '/admin/reset-password') {
+    return 'reset-password';
+  }
+  return 'signin';
+}
+
+export function buildAdminAuthPath(route: AdminAuthRoute, currentPathname = '/'): string {
+  const clean = ((currentPathname || '/').split('?')[0] || '/').toLowerCase();
+  const usesAdminPrefix = clean === '/admin' || clean.startsWith('/admin/');
+  if (route === 'forgot-password') {
+    return usesAdminPrefix ? '/admin/forgot-password' : '/forgot-password';
+  }
+  if (route === 'reset-password') {
+    return usesAdminPrefix ? '/admin/reset-password' : '/reset-password';
+  }
+  return usesAdminPrefix ? '/admin' : '/';
+}
