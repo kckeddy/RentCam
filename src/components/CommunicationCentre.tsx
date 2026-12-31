@@ -19,6 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { RentcamButtonSpinner, RentcamSkeletonList } from './brand/RentcamLoader';
 import { formatMinorUnitsMoney } from '../../shared/constants/cameroon';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
@@ -433,12 +434,12 @@ export function CommunicationCentre({
 
   if (!session) {
     return (
-      <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center">
-        <MessageSquare className="mx-auto h-10 w-10 text-[#0F3D2E]" />
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-8 text-center">
+        <MessageSquare className="mx-auto h-10 w-10 text-[#14532D]" />
         <h2 className="mt-3 font-display text-xl font-bold text-[#141A17]">
           {t.communication.conversationsTitle}
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#4F5B54]">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#4B5750]">
           {language === 'fr'
             ? 'Connectez-vous pour discuter en temps reel avec les proprietaires, agences, acheteurs et maisons d’hotes sans exposer vos coordonnees privees.'
             : 'Sign in to message property owners, agencies, guesthouse hosts, and buyers in real time with privacy-protected profiles.'}
@@ -446,7 +447,7 @@ export function CommunicationCentre({
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843]"
+          className="mt-5 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
         >
           {t.auth.signInCta}
         </button>
@@ -457,12 +458,12 @@ export function CommunicationCentre({
   return (
     <div className="space-y-4">
       {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2DFD7] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E4DF] bg-white p-5">
         <div>
           <h2 className="font-display text-xl font-bold text-[#141A17]">
             {t.communication.conversationsTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-[#4F5B54]">
+          <p className="mt-0.5 text-xs text-[#4B5750]">
             {t.communication.conversationsSubtitle}
           </p>
         </div>
@@ -473,8 +474,8 @@ export function CommunicationCentre({
             onClick={() => setIncludeArchived((v) => !v)}
             className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold ${
               includeArchived
-                ? 'border-[#0F3D2E] bg-[#EEF5F1] text-[#0F3D2E]'
-                : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             {includeArchived
@@ -492,7 +493,7 @@ export function CommunicationCentre({
               void loadConversations();
               if (selectedId) void loadMessages(selectedId);
             }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17] hover:bg-[#F7F6F2]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17] hover:bg-[#F7F7F5]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingConvs ? 'animate-spin' : ''}`} />
             <span>{language === 'fr' ? 'Actualiser' : 'Refresh'}</span>
@@ -509,8 +510,8 @@ export function CommunicationCentre({
             onClick={() => setTypeFilter(ctx.id)}
             className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
               typeFilter === ctx.id
-                ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                : 'border-[#E2DFD7] bg-white text-[#4F5B54] hover:text-[#141A17]'
+                ? 'border-[#14532D] bg-[#14532D] text-white'
+                : 'border-[#E2E4DF] bg-white text-[#4B5750] hover:text-[#141A17]'
             }`}
           >
             {language === 'fr' ? ctx.fr : ctx.en}
@@ -527,7 +528,7 @@ export function CommunicationCentre({
         </div>
       )}
       {feedback && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] px-4 py-2.5 text-xs font-medium text-[#0F3D2E]">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] px-4 py-2.5 text-xs font-medium text-[#14532D]">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)}>
             <X className="h-3.5 w-3.5" />
@@ -539,13 +540,13 @@ export function CommunicationCentre({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Thread List Pane (hidden on mobile when a conversation is selected) */}
         <div
-          className={`flex flex-col rounded-2xl border border-[#E2DFD7] bg-white lg:col-span-5 ${
+          className={`flex flex-col rounded-2xl border border-[#E2E4DF] bg-white lg:col-span-5 ${
             selectedConversation ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="border-b border-[#EFECE6] p-3">
-            <div className="flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2">
-              <Search className="h-3.5 w-3.5 shrink-0 text-[#4F5B54]" />
+          <div className="border-b border-[#EFEFEA] p-3">
+            <div className="flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#4B5750]" />
               <input
                 type="search"
                 value={searchQuery}
@@ -556,17 +557,19 @@ export function CommunicationCentre({
             </div>
           </div>
 
-          <div className="max-h-[540px] flex-1 divide-y divide-[#EFECE6] overflow-y-auto">
+          <div className="max-h-[540px] flex-1 divide-y divide-[#EFEFEA] overflow-y-auto">
             {conversations.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#4F5B54]">
-                {loadingConvs
-                  ? language === 'fr'
-                    ? 'Chargement des conversations...'
-                    : 'Loading conversations...'
-                  : language === 'fr'
+              loadingConvs ? (
+                <div className="p-3">
+                  <RentcamSkeletonList rows={4} />
+                </div>
+              ) : (
+                <div className="p-8 text-center text-xs text-[#4B5750]">
+                  {language === 'fr'
                     ? 'Aucune conversation active dans ce filtre.'
                     : 'No conversations in this category yet. Start one from any property, agency, guesthouse, or reservation.'}
-              </div>
+                </div>
+              )
             ) : (
               conversations.map((conv) => {
                 const active = conv.id === selectedId;
@@ -576,10 +579,10 @@ export function CommunicationCentre({
                     type="button"
                     onClick={() => setSelectedId(conv.id)}
                     className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
-                      active ? 'bg-[#EEF5F1]' : 'hover:bg-[#F7F6F2]'
+                      active ? 'bg-[#ECF5EF]' : 'hover:bg-[#F7F7F5]'
                     }`}
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F3D2E] font-display text-xs font-bold text-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#14532D] font-display text-xs font-bold text-white">
                       {conv.counterpartyName.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -587,7 +590,7 @@ export function CommunicationCentre({
                         <span className="flex min-w-0 items-center gap-1 truncate text-xs font-bold text-[#141A17]">
                           <span className="truncate">{conv.counterpartyName}</span>
                           {conv.counterpartyVerified && (
-                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
                           )}
                         </span>
                         <span className="shrink-0 font-mono text-[10px] text-[#78837C] tabular-nums">
@@ -595,17 +598,17 @@ export function CommunicationCentre({
                         </span>
                       </div>
 
-                      <p className="mt-0.5 truncate text-[11px] font-semibold text-[#0F3D2E]">
+                      <p className="mt-0.5 truncate text-[11px] font-semibold text-[#14532D]">
                         {conv.propertyTitle || conv.guesthouseName || conv.subject}
                       </p>
 
                       <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <p className="line-clamp-1 text-xs text-[#4F5B54]">
+                        <p className="line-clamp-1 text-xs text-[#4B5750]">
                           {conv.lastMessagePreview ||
                             (language === 'fr' ? 'Nouvelle discussion' : 'Conversation started')}
                         </p>
                         {conv.unreadCount > 0 && (
-                          <span className="shrink-0 rounded-md bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
+                          <span className="shrink-0 rounded-md bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
                             {conv.unreadCount}
                           </span>
                         )}
@@ -620,7 +623,7 @@ export function CommunicationCentre({
 
         {/* Active Conversation Pane */}
         <div
-          className={`flex min-h-[540px] flex-col rounded-2xl border border-[#E2DFD7] bg-white lg:col-span-7 ${
+          className={`flex min-h-[540px] flex-col rounded-2xl border border-[#E2E4DF] bg-white lg:col-span-7 ${
             selectedConversation ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -632,7 +635,7 @@ export function CommunicationCentre({
                   ? 'Selectionnez une conversation'
                   : 'Select a conversation thread'}
               </p>
-              <p className="mt-1 text-xs text-[#4F5B54]">
+              <p className="mt-1 text-xs text-[#4B5750]">
                 {language === 'fr'
                   ? 'Vos echanges, pieces jointes et suivis apparaissent ici en temps reel.'
                   : 'Messages, private attachments, and read receipts appear here in real time.'}
@@ -641,13 +644,13 @@ export function CommunicationCentre({
           ) : (
             <>
               {/* Thread Top Context Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEFEA] p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedId(null)}
                     aria-label="Back to conversation list"
-                    className="rounded-lg border border-[#E2DFD7] p-1.5 text-[#141A17] lg:hidden"
+                    className="rounded-lg border border-[#E2E4DF] p-1.5 text-[#141A17] lg:hidden"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
@@ -657,13 +660,13 @@ export function CommunicationCentre({
                         {selectedConversation.counterpartyName}
                       </h3>
                       {selectedConversation.counterpartyVerified && (
-                        <ShieldCheck className="h-4 w-4 shrink-0 text-[#0F3D2E]" />
+                        <ShieldCheck className="h-4 w-4 shrink-0 text-[#14532D]" />
                       )}
-                      <span className="rounded bg-[#F7F6F2] px-2 py-0.5 font-mono text-[10px] uppercase text-[#4F5B54]">
+                      <span className="rounded bg-[#F7F7F5] px-2 py-0.5 font-mono text-[10px] uppercase text-[#4B5750]">
                         {selectedConversation.conversationType.replace(/_/g, ' ')}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-[#4F5B54]">
+                    <p className="mt-0.5 truncate text-xs text-[#4B5750]">
                       {selectedConversation.propertyTitle ||
                         selectedConversation.guesthouseName ||
                         selectedConversation.subject}
@@ -692,8 +695,8 @@ export function CommunicationCentre({
                     title={selectedConversation.isMuted ? 'Unmute alerts' : 'Mute alerts'}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                       selectedConversation.isMuted
-                        ? 'border-[#B68D40] bg-[#FAF6EC] text-[#6B4F12]'
-                        : 'border-[#E2DFD7] bg-white text-[#4F5B54]'
+                        ? 'border-[#F28C28] bg-[#FAF6EC] text-[#6B4F12]'
+                        : 'border-[#E2E4DF] bg-white text-[#4B5750]'
                     }`}
                   >
                     <BellOff className="h-3 w-3" />
@@ -707,7 +710,7 @@ export function CommunicationCentre({
                         isArchived: !selectedConversation.isArchived,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4F5B54] hover:text-[#141A17]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4B5750] hover:text-[#141A17]"
                   >
                     <Archive className="h-3 w-3" />
                     <span>{selectedConversation.isArchived ? 'Unarchive' : 'Archive'}</span>
@@ -716,7 +719,7 @@ export function CommunicationCentre({
               </div>
 
               {/* Privacy Reminder */}
-              <div className="border-b border-[#EFECE6] bg-[#F7F6F2] px-4 py-1.5 text-[11px] text-[#4F5B54]">
+              <div className="border-b border-[#EFEFEA] bg-[#F7F7F5] px-4 py-1.5 text-[11px] text-[#4B5750]">
                 {language === 'fr'
                   ? 'Communication protegee RENTCAM : vos emails et numeros personnels restent confidentiels. Modifiable sous 15 min.'
                   : `RENTCAM protected chat: private phone/email stay hidden. Messages editable for ${MESSAGE_EDIT_WINDOW_MINUTES} min.`}
@@ -730,15 +733,16 @@ export function CommunicationCentre({
                       type="button"
                       disabled={loadingMsgs}
                       onClick={() => loadMessages(selectedConversation.id, messages[0].createdAt)}
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-[11px] font-semibold text-[#0F3D2E] hover:bg-[#EEF5F1]"
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1 text-[11px] font-semibold text-[#14532D] hover:bg-[#ECF5EF] disabled:opacity-60"
                     >
-                      {loadingMsgs ? 'Loading...' : 'Load earlier messages'}
+                      {loadingMsgs && <RentcamButtonSpinner size="xs" tone="green" />}
+                      <span>{loadingMsgs ? 'Loading earlier messages…' : 'Load earlier messages'}</span>
                     </button>
                   </div>
                 )}
 
                 {messages.length === 0 && !loadingMsgs ? (
-                  <p className="py-8 text-center text-xs text-[#4F5B54]">
+                  <p className="py-8 text-center text-xs text-[#4B5750]">
                     {language === 'fr'
                       ? 'Envoyez votre premier message ci-dessous.'
                       : 'No messages yet. Write below to start the conversation.'}
@@ -768,14 +772,14 @@ export function CommunicationCentre({
                         <div
                           className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${
                             m.isDeleted
-                              ? 'border border-[#E2DFD7] bg-[#F7F6F2] italic text-[#78837C]'
+                              ? 'border border-[#E2E4DF] bg-[#F7F7F5] italic text-[#78837C]'
                               : isMine
-                                ? 'bg-[#0F3D2E] text-white'
-                                : 'border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                                ? 'bg-[#14532D] text-white'
+                                : 'border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                           }`}
                         >
                           {!isMine && !m.isDeleted && (
-                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#0F3D2E]">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#14532D]">
                               {m.senderName}
                             </p>
                           )}
@@ -786,7 +790,7 @@ export function CommunicationCentre({
                                 rows={2}
                                 value={editingBody}
                                 onChange={(e) => setEditingBody(e.target.value)}
-                                className="w-full rounded-lg border border-[#E2DFD7] bg-white p-2 text-xs text-[#141A17]"
+                                className="w-full rounded-lg border border-[#E2E4DF] bg-white p-2 text-xs text-[#141A17]"
                               />
                               <div className="flex justify-end gap-1.5">
                                 <button
@@ -802,7 +806,7 @@ export function CommunicationCentre({
                                 <button
                                   type="button"
                                   onClick={() => handleSaveEdit(m.id)}
-                                  className="rounded bg-[#B68D40] px-2.5 py-0.5 text-[11px] font-semibold text-[#141A17]"
+                                  className="rounded bg-[#F28C28] px-2.5 py-0.5 text-[11px] font-semibold text-[#141A17]"
                                 >
                                   Save
                                 </button>
@@ -823,7 +827,7 @@ export function CommunicationCentre({
                                     className={`rounded-lg border p-2 ${
                                       isMine
                                         ? 'border-white/20 bg-white/10'
-                                        : 'border-[#E2DFD7] bg-white'
+                                        : 'border-[#E2E4DF] bg-white'
                                     }`}
                                   >
                                     {isImg && att.signedUrl ? (
@@ -966,7 +970,7 @@ export function CommunicationCentre({
                   <select
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value as typeof reportReason)}
-                    className="w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="suspected_scam">Suspected scam or fraud</option>
                     <option value="unauthorized_payment_request">Off-platform payment request</option>
@@ -979,7 +983,7 @@ export function CommunicationCentre({
                     value={reportDetails}
                     onChange={(e) => setReportDetails(e.target.value)}
                     placeholder="Additional details for Trust & Safety (kept confidential)..."
-                    className="w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1.5 text-xs"
                   />
                   <button
                     type="submit"
@@ -992,13 +996,13 @@ export function CommunicationCentre({
 
               {/* Pending Attachments Bar */}
               {pendingAttachments.length > 0 && (
-                <div className="flex flex-wrap gap-2 border-t border-[#EFECE6] bg-[#F7F6F2] px-4 py-2">
+                <div className="flex flex-wrap gap-2 border-t border-[#EFEFEA] bg-[#F7F7F5] px-4 py-2">
                   {pendingAttachments.map((att) => (
                     <span
                       key={att.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#141A17]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-medium text-[#141A17]"
                     >
-                      <Paperclip className="h-3 w-3 text-[#0F3D2E]" />
+                      <Paperclip className="h-3 w-3 text-[#14532D]" />
                       <span className="max-w-[160px] truncate">{att.fileName}</span>
                       <button
                         type="button"
@@ -1016,13 +1020,13 @@ export function CommunicationCentre({
 
               {/* Emoji Picker Popover */}
               {showEmojiPicker && (
-                <div className="flex flex-wrap gap-1.5 border-t border-[#EFECE6] bg-white px-4 py-2">
+                <div className="flex flex-wrap gap-1.5 border-t border-[#EFEFEA] bg-white px-4 py-2">
                   {QUICK_EMOJIS.map((em) => (
                     <button
                       key={em}
                       type="button"
                       onClick={() => setComposerText((prev) => `${prev}${em}`)}
-                      className="rounded-lg border border-[#E2DFD7] px-2.5 py-1 text-sm hover:bg-[#F7F6F2]"
+                      className="rounded-lg border border-[#E2E4DF] px-2.5 py-1 text-sm hover:bg-[#F7F7F5]"
                     >
                       {em}
                     </button>
@@ -1033,7 +1037,7 @@ export function CommunicationCentre({
               {/* Composer */}
               <form
                 onSubmit={handleSendMessage}
-                className="flex items-center gap-2 border-t border-[#EFECE6] p-3"
+                className="flex items-center gap-2 border-t border-[#EFEFEA] p-3"
               >
                 <input
                   ref={fileInputRef}
@@ -1047,7 +1051,7 @@ export function CommunicationCentre({
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
                   title={t.communication.attachFileCta}
-                  className="rounded-lg border border-[#E2DFD7] p-2 text-[#4F5B54] hover:text-[#0F3D2E] disabled:opacity-50"
+                  className="rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#14532D] disabled:opacity-50"
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>
@@ -1055,7 +1059,7 @@ export function CommunicationCentre({
                   type="button"
                   onClick={() => setShowEmojiPicker((v) => !v)}
                   title="Insert emoji"
-                  className="rounded-lg border border-[#E2DFD7] p-2 text-[#4F5B54] hover:text-[#0F3D2E]"
+                  className="rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#14532D]"
                 >
                   <Smile className="h-4 w-4" />
                 </button>
@@ -1070,12 +1074,12 @@ export function CommunicationCentre({
                         ? 'Ecrire un message securise...'
                         : 'Write a secure message...'
                   }
-                  className="flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                  className="flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17] focus:border-[#14532D] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || uploading || (!composerText.trim() && pendingAttachments.length === 0)}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{t.communication.sendMessageCta}</span>

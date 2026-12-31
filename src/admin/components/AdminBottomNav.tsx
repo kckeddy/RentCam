@@ -51,7 +51,7 @@ export function AdminBottomNav({
   return (
     <nav
       aria-label={language === 'fr' ? 'Navigation mobile administration' : 'Admin mobile navigation'}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E2DFD7] bg-white/95 backdrop-blur-md lg:hidden pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E2E4DF] bg-white/95 backdrop-blur-md lg:hidden pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto grid max-w-xl grid-cols-5 items-stretch">
         {items.map((item) => {
@@ -63,14 +63,14 @@ export function AdminBottomNav({
               type="button"
               onClick={() => onSelectDestination(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`group relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F3D2E] ${
-                active ? 'text-[#0F3D2E]' : 'text-[#4F5B54] hover:text-[#141A17]'
+              className={`group relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#14532D] ${
+                active ? 'text-[#14532D]' : 'text-[#4B5750] hover:text-[#141A17]'
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`absolute top-0 h-[3px] w-8 rounded-b-full transition-all duration-200 ${
-                  active ? 'scale-x-100 bg-[#0F3D2E] opacity-100' : 'scale-x-0 bg-transparent opacity-0'
+                  active ? 'scale-x-100 bg-[#F28C28] opacity-100' : 'scale-x-0 bg-transparent opacity-0'
                 }`}
               />
 
@@ -81,7 +81,7 @@ export function AdminBottomNav({
                   }`}
                 />
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 min-w-[17px] rounded-md bg-[#B91C1C] px-1 text-center font-mono text-[10px] font-bold leading-4 tabular-nums text-white">
+                  <span className="absolute -right-2.5 -top-1.5 min-w-[17px] rounded-md bg-[#F28C28] px-1 text-center font-mono text-[10px] font-bold leading-4 tabular-nums text-[#141A17]">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 )}
@@ -89,7 +89,7 @@ export function AdminBottomNav({
 
               <span
                 className={`max-w-full truncate text-[11px] leading-none ${
-                  active ? 'font-bold text-[#0F3D2E]' : 'font-medium'
+                  active ? 'font-bold text-[#14532D]' : 'font-medium'
                 }`}
               >
                 {item.label}

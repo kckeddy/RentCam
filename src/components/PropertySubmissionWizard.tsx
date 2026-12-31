@@ -40,6 +40,8 @@ import {
 import { getTranslations } from '../../shared/i18n/translations';
 import {
   CAMEROON_CITY_CENTROIDS,
+  CAMEROON_NEIGHBOURHOOD_CENTROIDS,
+  detectSuspiciousCoordinates,
   isValidCoordinatePair,
 } from '../../shared/geo/geospatial';
 import { phase3PropertySubmissionSchema } from '../../shared/validation/marketplace';
@@ -243,8 +245,11 @@ function buildInitialState(
       guesthouseRoomsCount: editingProperty.guesthouseRoomsCount,
       countryCode: editingProperty.countryCode || 'CM',
       regionCode: editingProperty.regionCode || 'CE',
+      division: editingProperty.division ?? '',
+      subdivision: editingProperty.subdivision ?? '',
       citySlug: editingProperty.citySlug || 'yaounde',
       neighbourhood: editingProperty.neighbourhood ?? '',
+      streetName: editingProperty.streetName ?? '',
       address: editingProperty.address ?? '',
       streetOrLandmark: editingProperty.streetOrLandmark ?? '',
       latitude: editingProperty.latitude,
@@ -319,8 +324,11 @@ function buildInitialState(
       guesthouseRoomsCount: (dp.guesthouseRoomsCount as number | null) ?? null,
       countryCode: (dp.countryCode as string) ?? 'CM',
       regionCode: (dp.regionCode as string) ?? 'CE',
+      division: (dp.division as string) ?? '',
+      subdivision: (dp.subdivision as string) ?? '',
       citySlug: (dp.citySlug as string) ?? 'yaounde',
       neighbourhood: (dp.neighbourhood as string) ?? '',
+      streetName: (dp.streetName as string) ?? '',
       address: (dp.address as string) ?? '',
       streetOrLandmark: (dp.streetOrLandmark as string) ?? '',
       latitude: (dp.latitude as number | null) ?? null,
@@ -377,8 +385,11 @@ function buildInitialState(
     guesthouseRoomsCount: null,
     countryCode: 'CM',
     regionCode: 'CE',
+    division: '',
+    subdivision: '',
     citySlug: 'yaounde',
     neighbourhood: '',
+    streetName: '',
     address: '',
     streetOrLandmark: '',
     latitude: null,
@@ -793,8 +804,11 @@ export function PropertySubmissionWizard({
       guesthouseRoomsCount: isGuesthouse ? form.guesthouseRoomsCount : null,
       countryCode: form.countryCode,
       regionCode: form.regionCode,
+      division: form.division?.trim() ?? '',
+      subdivision: form.subdivision?.trim() ?? '',
       citySlug: form.citySlug,
       neighbourhood: form.neighbourhood.trim(),
+      streetName: form.streetName?.trim() ?? '',
       address: form.address.trim(),
       streetOrLandmark: form.streetOrLandmark?.trim() ?? '',
       latitude: form.latitude,
@@ -933,6 +947,119 @@ export function PropertySubmissionWizard({
     }
   };
 
+  const [geocoding, setGeocoding] = useState(false);
+  const [geocodeStatus, setGeocodeStatus] = useState<{
+    tone: 'ok' | 'warn' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleGeocodeAddress = async () => {
+    setGeocoding(true);
+    setGeocodeStatus(null);
+    const cityObj = CAMEROON_CITIES.find((c) => c.slug === form.citySlug);
+    const regionObj = CAMEROON_REGIONS.find((r) => r.code === form.regionCode);
+    const params = new URLSearchParams({
+      country: 'Cameroon',
+      countryCode: form.countryCode || 'CM',
+      citySlug: form.citySlug,
+    });
+    if (regionObj) params.set('region', regionObj.nameEn);
+    if (cityObj) params.set('city', cityObj.nameEn);
+    if (form.division?.trim()) params.set('division', form.division.trim());
+    if (form.subdivision?.trim()) params.set('subdivision', form.subdivision.trim());
+    if (form.neighbourhood.trim()) params.set('neighbourhood', form.neighbourhood.trim());
+    if (form.streetName?.trim()) params.set('street', form.streetName.trim());
+    if (form.address.trim()) params.set('address', form.address.trim());
+
+    try {
+      const resp = await fetch(`/api/geo/geocode?${params.toString()}`);
+      const json = (await resp.json()) as {
+        found?: boolean;
+        precision?: string;
+        latitude?: number | null;
+        longitude?: number | null;
+        displayName?: string | null;
+        message?: string;
+      };
+      if (json.found && isValidCoordinatePair(json.latitude, json.longitude)) {
+        setForm((prev) => ({
+          ...prev,
+          latitude: json.latitude as number,
+          longitude: json.longitude as number,
+          coordinateSource: 'geocoded',
+        }));
+        setGeocodeStatus({
+          tone: json.precision === 'exact_address' ? 'ok' : 'warn',
+          message:
+            json.message ||
+            (json.precision === 'exact_address'
+              ? `Located: ${json.displayName ?? 'address matched'}. Review the pin on the map.`
+              : `Centered on ${json.displayName ?? 'area'}. Drag the orange pin to fine-tune the position.`),
+        });
+      } else {
+        setGeocodeStatus({
+          tone: 'error',
+          message:
+            json.message ||
+            'Could not locate this address automatically. Please click the map or drag the pin manually.',
+        });
+      }
+    } catch {
+      setGeocodeStatus({
+        tone: 'error',
+        message: 'Address lookup failed. Please position the marker manually on the map.',
+      });
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
+  const handleReverseGeocode = async () => {
+    if (!isValidCoordinatePair(form.latitude, form.longitude)) return;
+    setGeocoding(true);
+    setGeocodeStatus(null);
+    try {
+      const resp = await fetch(
+        `/api/geo/reverse?lat=${encodeURIComponent(String(form.latitude))}&lng=${encodeURIComponent(String(form.longitude))}`,
+      );
+      const json = (await resp.json()) as {
+        found?: boolean;
+        citySlug?: string | null;
+        division?: string | null;
+        subdivision?: string | null;
+        neighbourhood?: string | null;
+        streetName?: string | null;
+        displayName?: string | null;
+      };
+      if (json.found) {
+        setForm((prev) => ({
+          ...prev,
+          citySlug: json.citySlug ?? prev.citySlug,
+          division: prev.division || json.division || '',
+          subdivision: prev.subdivision || json.subdivision || '',
+          neighbourhood: prev.neighbourhood || json.neighbourhood || '',
+          streetName: prev.streetName || json.streetName || '',
+        }));
+        setGeocodeStatus({
+          tone: 'ok',
+          message: `Matched area details from pin: ${json.displayName ?? 'coordinates resolved'}.`,
+        });
+      } else {
+        setGeocodeStatus({
+          tone: 'warn',
+          message: 'No street/quarter name found for this pin — please fill in the quarter manually.',
+        });
+      }
+    } catch {
+      setGeocodeStatus({
+        tone: 'warn',
+        message: 'Reverse lookup unavailable; enter the quarter and street manually.',
+      });
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
   const handleUseGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setError('Geolocation is unavailable in this browser. Enter coordinates or address manually.');
@@ -944,6 +1071,7 @@ export function PropertySubmissionWizard({
           ...prev,
           latitude: Number(pos.coords.latitude.toFixed(6)),
           longitude: Number(pos.coords.longitude.toFixed(6)),
+          coordinateSource: 'owner_pin',
         }));
       },
       () => {
@@ -958,18 +1086,18 @@ export function PropertySubmissionWizard({
   return (
     <div className="space-y-6">
       {/* Header + Progress Bar */}
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+      <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onCancel}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2DFD7] text-[#141A17] hover:bg-[#F7F6F2]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E4DF] text-[#141A17] hover:bg-[#F7F7F5]"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
             <div>
-              <p className="font-mono text-xs text-[#4F5B54]">
+              <p className="font-mono text-xs text-[#4B5750]">
                 Step {step} of 9 · {language === 'fr' ? activeStepMeta.titleFr : activeStepMeta.titleEn}
               </p>
               <h2 className="font-display text-xl font-bold text-[#141A17]">
@@ -982,7 +1110,7 @@ export function PropertySubmissionWizard({
             type="button"
             disabled={savingDraft || busy}
             onClick={handleSaveDraft}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-4 py-2 text-xs font-semibold text-[#141A17] hover:border-[#0F3D2E] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-4 py-2 text-xs font-semibold text-[#141A17] hover:border-[#14532D] disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
             <span>{savingDraft ? 'Saving...' : t.owner.saveDraft}</span>
@@ -1004,10 +1132,10 @@ export function PropertySubmissionWizard({
               >
                 <div
                   className={`h-2 rounded-full transition-colors ${
-                    active ? 'bg-[#0F3D2E]' : completed ? 'bg-[#B68D40]' : 'bg-[#EFECE6]'
+                    active ? 'bg-[#14532D]' : completed ? 'bg-[#F28C28]' : 'bg-[#EFEFEA]'
                   }`}
                 />
-                <span className="mt-1.5 hidden truncate text-[11px] font-medium text-[#4F5B54] lg:block">
+                <span className="mt-1.5 hidden truncate text-[11px] font-medium text-[#4B5750] lg:block">
                   {s.step}. {language === 'fr' ? s.titleFr : s.titleEn}
                 </span>
               </button>
@@ -1019,14 +1147,14 @@ export function PropertySubmissionWizard({
       {editingProperty &&
         (editingProperty.moderationStatus === 'approved' ||
           editingProperty.moderationStatus === 'published') && (
-          <div className="rounded-xl border border-[#B68D40]/40 bg-[#FAF6EC] p-4 text-xs text-[#6B4F12]">
+          <div className="rounded-xl border border-[#F28C28]/40 bg-[#FAF6EC] p-4 text-xs text-[#6B4F12]">
             Material changes to an already-published listing automatically move it back to{' '}
             <code className="font-mono font-semibold">pending_review</code> until an administrator re-approves the updates.
           </div>
         )}
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-4 text-xs font-semibold text-[#0F3D2E]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-4 text-xs font-semibold text-[#14532D]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -1040,11 +1168,11 @@ export function PropertySubmissionWizard({
       )}
 
       {/* Main Step Card */}
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+      <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
         <h3 className="font-display text-lg font-bold text-[#141A17]">
           {language === 'fr' ? activeStepMeta.titleFr : activeStepMeta.titleEn}
         </h3>
-        <p className="mt-1 text-sm text-[#4F5B54]">
+        <p className="mt-1 text-sm text-[#4B5750]">
           {language === 'fr' ? activeStepMeta.subtitleFr : activeStepMeta.subtitleEn}
         </p>
 
@@ -1069,7 +1197,7 @@ export function PropertySubmissionWizard({
                     }));
                   }}
                   className={`group relative overflow-hidden rounded-xl border text-left transition-all ${
-                    selected ? 'border-2 border-[#0F3D2E]' : 'border-[#E2DFD7] hover:border-[#0F3D2E]/60'
+                    selected ? 'border-2 border-[#14532D]' : 'border-[#E2E4DF] hover:border-[#14532D]/60'
                   }`}
                 >
                   <div className="relative h-36 w-full overflow-hidden">
@@ -1080,7 +1208,7 @@ export function PropertySubmissionWizard({
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0B110E]/85 via-[#0B110E]/35 to-transparent" />
                     {selected && (
-                      <div className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#0F3D2E] text-white">
+                      <div className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#14532D] text-white">
                         <Check className="h-4 w-4" />
                       </div>
                     )}
@@ -1109,15 +1237,15 @@ export function PropertySubmissionWizard({
                   onClick={() => setForm((prev) => ({ ...prev, propertyType: sub.slug }))}
                   className={`flex items-center justify-between rounded-xl border p-4 text-left transition-colors ${
                     selected
-                      ? 'border-[#0F3D2E] bg-[#EEF5F1] text-[#0F3D2E]'
-                      : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17] hover:border-[#0F3D2E]/50'
+                      ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                      : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D]/50'
                   }`}
                 >
                   <div>
                     <p className="text-sm font-semibold">{language === 'fr' ? sub.nameFr : sub.nameEn}</p>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#4F5B54]">{sub.slug}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#4B5750]">{sub.slug}</p>
                   </div>
-                  {selected && <CheckCircle2 className="h-5 w-5 text-[#0F3D2E]" />}
+                  {selected && <CheckCircle2 className="h-5 w-5 text-[#14532D]" />}
                 </button>
               );
             })}
@@ -1127,37 +1255,37 @@ export function PropertySubmissionWizard({
         {/* STEP 3 — PROPERTY INFORMATION (DYNAMIC BY CATEGORY) */}
         {step === 3 && (
           <div className="mt-5 space-y-4">
-            <label className="block text-xs font-medium text-[#4F5B54]">
+            <label className="block text-xs font-medium text-[#4B5750]">
               Listing Title
               <input
                 type="text"
                 value={form.title}
                 onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
                 placeholder="e.g. Modern 3-Bedroom Apartment in Bastos"
-                className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17]"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm text-[#141A17]"
               />
             </label>
 
-            <label className="block text-xs font-medium text-[#4F5B54]">
+            <label className="block text-xs font-medium text-[#4B5750]">
               Detailed Property Description
               <textarea
                 rows={4}
                 value={form.description}
                 onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Describe access road, layout, neighborhood context, security, water/electricity reliability..."
-                className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17]"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm text-[#141A17]"
               />
             </label>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Property Condition
                 <select
                   value={form.propertyCondition}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, propertyCondition: e.target.value as PropertyCondition }))
                   }
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm text-[#141A17]"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm text-[#141A17]"
                 >
                   {PROPERTY_CONDITIONS.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -1168,14 +1296,14 @@ export function PropertySubmissionWizard({
               </label>
 
               {!isLand && (
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Furnishing Status
                   <select
                     value={form.furnishedStatus}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, furnishedStatus: e.target.value as FurnishedStatus }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm text-[#141A17]"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm text-[#141A17]"
                   >
                     <option value="furnished">Furnished</option>
                     <option value="semi_furnished">Semi-furnished</option>
@@ -1185,7 +1313,7 @@ export function PropertySubmissionWizard({
               )}
 
               {!isLand && (
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Building Size (m²)
                   <input
                     type="number"
@@ -1198,7 +1326,7 @@ export function PropertySubmissionWizard({
                       }))
                     }
                     placeholder="e.g. 180"
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                   />
                 </label>
               )}
@@ -1206,7 +1334,7 @@ export function PropertySubmissionWizard({
 
             {!isLand && !isCommercial && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Bedrooms
                   <input
                     type="number"
@@ -1218,10 +1346,10 @@ export function PropertySubmissionWizard({
                         bedrooms: e.target.value === '' ? null : Number.parseInt(e.target.value, 10),
                       }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                   />
                 </label>
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Bathrooms
                   <input
                     type="number"
@@ -1233,10 +1361,10 @@ export function PropertySubmissionWizard({
                         bathrooms: e.target.value === '' ? null : Number.parseInt(e.target.value, 10),
                       }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                   />
                 </label>
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Toilets
                   <input
                     type="number"
@@ -1248,15 +1376,15 @@ export function PropertySubmissionWizard({
                         toilets: e.target.value === '' ? null : Number.parseInt(e.target.value, 10),
                       }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                   />
                 </label>
               </div>
             )}
 
             {isGuesthouse && (
-              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 sm:grid-cols-2">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Maximum Guests (Property Level)
                   <input
                     type="number"
@@ -1269,10 +1397,10 @@ export function PropertySubmissionWizard({
                       }))
                     }
                     placeholder="e.g. 4"
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                   />
                 </label>
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Number of Rooms / Suites
                   <input
                     type="number"
@@ -1285,15 +1413,15 @@ export function PropertySubmissionWizard({
                       }))
                     }
                     placeholder="e.g. 6"
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                   />
                 </label>
               </div>
             )}
 
             {(isLand || form.categorySlug === 'residential-buy' || isCommercial) && (
-              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 sm:grid-cols-2">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Land Area (m²) {isLand ? '*' : '(optional)'}
                   <input
                     type="number"
@@ -1306,13 +1434,13 @@ export function PropertySubmissionWizard({
                       }))
                     }
                     placeholder="e.g. 600"
-                    className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                   />
                 </label>
 
                 {form.categorySlug === 'residential-buy' && (
                   <>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Year Built (optional)
                       <input
                         type="number"
@@ -1326,7 +1454,7 @@ export function PropertySubmissionWizard({
                           }))
                         }
                         placeholder="e.g. 2023"
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                       />
                     </label>
                     <label className="flex items-center gap-2 text-xs font-medium text-[#141A17] sm:col-span-2">
@@ -1336,7 +1464,7 @@ export function PropertySubmissionWizard({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, readyForOccupation: e.target.checked }))
                         }
-                        className="h-4 w-4 accent-[#0F3D2E]"
+                        className="h-4 w-4 accent-[#14532D]"
                       />
                       <span>Property is completed and ready for immediate occupation</span>
                     </label>
@@ -1345,7 +1473,7 @@ export function PropertySubmissionWizard({
 
                 {isLand && (
                   <>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Equivalent Hectares (auto-synced)
                       <input
                         type="number"
@@ -1361,27 +1489,27 @@ export function PropertySubmissionWizard({
                           }))
                         }
                         placeholder="e.g. 0.0600"
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 font-mono text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 font-mono text-sm"
                       />
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Plot Dimensions (e.g. 20m x 30m)
                       <input
                         type="text"
                         value={form.landDimensions}
                         onChange={(e) => setForm((p) => ({ ...p, landDimensions: e.target.value }))}
                         placeholder="e.g. 25m x 24m"
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                       />
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Zoning Type
                       <select
                         value={form.zoningType}
                         onChange={(e) =>
                           setForm((p) => ({ ...p, zoningType: e.target.value as ZoningType | '' }))
                         }
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                       >
                         <option value="">Select zoning...</option>
                         {ZONING_TYPES.map((z) => (
@@ -1391,7 +1519,7 @@ export function PropertySubmissionWizard({
                         ))}
                       </select>
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Land Documentation / Title
                       <select
                         value={form.landDocumentation}
@@ -1401,7 +1529,7 @@ export function PropertySubmissionWizard({
                             landDocumentation: e.target.value as LandDocumentation | '',
                           }))
                         }
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                       >
                         <option value="">Select title status...</option>
                         {LAND_DOCUMENTATION_TYPES.map((d) => (
@@ -1417,7 +1545,7 @@ export function PropertySubmissionWizard({
                           type="checkbox"
                           checked={Boolean(form.roadAccess)}
                           onChange={(e) => setForm((p) => ({ ...p, roadAccess: e.target.checked }))}
-                          className="h-4 w-4 accent-[#0F3D2E]"
+                          className="h-4 w-4 accent-[#14532D]"
                         />
                         <span>Road Access</span>
                       </label>
@@ -1428,7 +1556,7 @@ export function PropertySubmissionWizard({
                           onChange={(e) =>
                             setForm((p) => ({ ...p, electricityAvailable: e.target.checked }))
                           }
-                          className="h-4 w-4 accent-[#0F3D2E]"
+                          className="h-4 w-4 accent-[#14532D]"
                         />
                         <span>ENEO Electricity Nearby</span>
                       </label>
@@ -1439,7 +1567,7 @@ export function PropertySubmissionWizard({
                           onChange={(e) =>
                             setForm((p) => ({ ...p, waterAvailable: e.target.checked }))
                           }
-                          className="h-4 w-4 accent-[#0F3D2E]"
+                          className="h-4 w-4 accent-[#14532D]"
                         />
                         <span>Water / Borehole Access</span>
                       </label>
@@ -1450,12 +1578,12 @@ export function PropertySubmissionWizard({
             )}
 
             {isCommercial && (
-              <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                <p className="text-xs font-bold text-[#0F3D2E]">
+              <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                <p className="text-xs font-bold text-[#14532D]">
                   Commercial Specifications ({form.categorySlug === 'commercial-buy' ? 'For Sale' : 'For Rent'})
                 </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Commercial Floor Area (m²)
                     <input
                       type="number"
@@ -1468,10 +1596,10 @@ export function PropertySubmissionWizard({
                         }))
                       }
                       placeholder="e.g. 240"
-                      className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-sm"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Floors Count
                     <input
                       type="number"
@@ -1483,10 +1611,10 @@ export function PropertySubmissionWizard({
                           commercialFloorsCount: e.target.value ? Number.parseInt(e.target.value, 10) : 1,
                         }))
                       }
-                      className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-sm"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Parking Spaces
                     <input
                       type="number"
@@ -1499,13 +1627,13 @@ export function PropertySubmissionWizard({
                         }))
                       }
                       placeholder="e.g. 8"
-                      className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-sm"
                     />
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Permitted Business Usage
                     <input
                       type="text"
@@ -1514,10 +1642,10 @@ export function PropertySubmissionWizard({
                         setForm((p) => ({ ...p, commercialPermittedUsage: e.target.value }))
                       }
                       placeholder="e.g. Retail showroom, banking, medical clinic, logistics..."
-                      className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+                      className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Accessibility & Street Frontage
                     <input
                       type="text"
@@ -1526,7 +1654,7 @@ export function PropertySubmissionWizard({
                         setForm((p) => ({ ...p, commercialAccessibility: e.target.value }))
                       }
                       placeholder="e.g. Ground-floor Boulevard frontage, 40ft container access..."
-                      className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+                      className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
                     />
                   </label>
                 </div>
@@ -1539,7 +1667,7 @@ export function PropertySubmissionWizard({
                       onChange={(e) =>
                         setForm((p) => ({ ...p, commercialLoadingBay: e.target.checked }))
                       }
-                      className="h-4 w-4 accent-[#0F3D2E]"
+                      className="h-4 w-4 accent-[#14532D]"
                     />
                     <span>Loading Bay / Truck Dock</span>
                   </label>
@@ -1550,7 +1678,7 @@ export function PropertySubmissionWizard({
                       onChange={(e) =>
                         setForm((p) => ({ ...p, commercialThreePhasePower: e.target.checked }))
                       }
-                      className="h-4 w-4 accent-[#0F3D2E]"
+                      className="h-4 w-4 accent-[#14532D]"
                     />
                     <span>3-Phase Industrial ENEO Power</span>
                   </label>
@@ -1576,8 +1704,8 @@ export function PropertySubmissionWizard({
                         }
                         className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                           selected
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#E2DFD7] bg-white text-[#141A17]'
+                            ? 'border-[#14532D] bg-[#14532D] text-white'
+                            : 'border-[#E2E4DF] bg-white text-[#141A17]'
                         }`}
                       >
                         {language === 'fr' ? fac.labelFr : fac.labelEn}
@@ -1594,17 +1722,17 @@ export function PropertySubmissionWizard({
         {step === 4 && (
           <div className="mt-5 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Country
                 <input
                   type="text"
                   value="Cameroon (CM)"
                   disabled
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#EFECE6] px-3 py-2.5 text-sm text-[#4F5B54]"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#EFEFEA] px-3 py-2.5 text-sm text-[#4B5750]"
                 />
               </label>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Region
                 <select
                   value={form.regionCode}
@@ -1617,7 +1745,7 @@ export function PropertySubmissionWizard({
                       citySlug: firstCity?.slug ?? p.citySlug,
                     }));
                   }}
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                 >
                   {CAMEROON_REGIONS.map((r) => (
                     <option key={r.code} value={r.code}>
@@ -1627,12 +1755,12 @@ export function PropertySubmissionWizard({
                 </select>
               </label>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 City
                 <select
                   value={form.citySlug}
                   onChange={(e) => setForm((p) => ({ ...p, citySlug: e.target.value }))}
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 text-sm"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 text-sm"
                 >
                   {regionCities.map((c) => (
                     <option key={c.slug} value={c.slug}>
@@ -1644,71 +1772,145 @@ export function PropertySubmissionWizard({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-[#4F5B54]">
-                Neighbourhood / Quarter
+              <label className="block text-xs font-medium text-[#4B5750]">
+                Division / Department (Optional)
                 <input
                   type="text"
-                  value={form.neighbourhood}
-                  onChange={(e) => setForm((p) => ({ ...p, neighbourhood: e.target.value }))}
-                  placeholder="e.g. Bastos, Bonapriso, Molyko"
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm"
+                  value={form.division ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, division: e.target.value }))}
+                  placeholder="e.g. Mfoundi, Wouri, Fako"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
                 />
               </label>
-              <label className="block text-xs font-medium text-[#4F5B54]">
-                Street / Landmark (kept private if Approximate mode is active)
+              <label className="block text-xs font-medium text-[#4B5750]">
+                Subdivision / Municipality (Optional)
                 <input
                   type="text"
-                  value={form.streetOrLandmark ?? form.address}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      streetOrLandmark: e.target.value,
-                      address: e.target.value,
-                    }))
-                  }
-                  placeholder="e.g. Rue 1780, near Carrefour..."
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm"
+                  value={form.subdivision ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, subdivision: e.target.value }))}
+                  placeholder="e.g. Yaounde I, Douala V"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
                 />
               </label>
             </div>
 
-            <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-[#4B5750]">
+                Neighbourhood / Quarter
+                <input
+                  type="text"
+                  list="rentcam-wizard-quarters"
+                  value={form.neighbourhood}
+                  onChange={(e) => setForm((p) => ({ ...p, neighbourhood: e.target.value }))}
+                  placeholder="e.g. Bastos, Bonamoussadi, Bonapriso, Molyko"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
+                />
+                <datalist id="rentcam-wizard-quarters">
+                  {CAMEROON_NEIGHBOURHOOD_CENTROIDS.filter((h) => h.citySlug === form.citySlug).map((h) => (
+                    <option key={h.slug} value={h.name} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="block text-xs font-medium text-[#4B5750]">
+                Street / Road (kept private in Approximate mode)
+                <input
+                  type="text"
+                  value={form.streetName ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, streetName: e.target.value }))}
+                  placeholder="e.g. Rue 1780, Boulevard de la Liberte"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
+                />
+              </label>
+            </div>
+
+            <label className="block text-xs font-medium text-[#4B5750]">
+              Property Address / Landmark (kept private if Approximate mode is active)
+              <input
+                type="text"
+                value={form.streetOrLandmark ?? form.address}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    streetOrLandmark: e.target.value,
+                    address: e.target.value,
+                  }))
+                }
+                placeholder="e.g. Opposite Pharmacie, Gate B, near Carrefour..."
+                className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
+              />
+            </label>
+
+            <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold text-[#141A17]">
-                    Interactive Map Pin & Privacy Mode (Optional, recommended)
+                    Interactive Map Pin &amp; Privacy Mode (Optional, recommended)
                   </p>
-                  <p className="text-[11px] text-[#4F5B54]">
-                    Click on the map or drag the gold marker to pin the property. Select Approximate to protect residential privacy on public search.
+                  <p className="text-[11px] text-[#4B5750]">
+                    Locate the address automatically, capture GPS, or click/drag the orange marker to position the property.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={geocoding}
+                    onClick={handleGeocodeAddress}
+                    className="rentcam-press inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-60"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-[#F28C28]" />
+                    <span>{geocoding ? 'Locating…' : 'Find on Map (Geocode)'}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleUseGps}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                   >
                     <MapPin className="h-3.5 w-3.5" />
                     <span>Capture Current GPS</span>
                   </button>
+                  {isValidCoordinatePair(form.latitude, form.longitude) && (
+                    <button
+                      type="button"
+                      disabled={geocoding}
+                      onClick={handleReverseGeocode}
+                      className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D] disabled:opacity-60"
+                    >
+                      Fill Address from Pin
+                    </button>
+                  )}
                   {(form.latitude !== null || form.longitude !== null) && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setGeocodeStatus(null);
                         setForm((p) => ({
                           ...p,
                           latitude: null,
                           longitude: null,
                           coordinateSource: 'none',
-                        }))
-                      }
-                      className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                        }));
+                      }}
+                      className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                     >
                       Clear Pin
                     </button>
                   )}
                 </div>
               </div>
+
+              {geocodeStatus && (
+                <p
+                  className={`rounded-lg border px-3 py-2 text-[11px] font-medium ${
+                    geocodeStatus.tone === 'ok'
+                      ? 'border-[#14532D]/25 bg-[#ECF5EF] text-[#14532D]'
+                      : geocodeStatus.tone === 'warn'
+                        ? 'border-[#F28C28]/35 bg-[#FFF5EE] text-[#9A3412]'
+                        : 'border-red-200 bg-red-50 text-red-700'
+                  }`}
+                >
+                  {geocodeStatus.message}
+                </p>
+              )}
 
               {/* Public Location Visibility Toggle */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1734,12 +1936,12 @@ export function PropertySubmissionWizard({
                       onClick={() => setForm((p) => ({ ...p, locationVisibility: opt.value }))}
                       className={`rounded-lg border p-3 text-left transition-colors ${
                         selected
-                          ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                          : 'border-[#E2DFD7] bg-white'
+                          ? 'border-[#14532D] bg-[#ECF5EF]'
+                          : 'border-[#E2E4DF] bg-white'
                       }`}
                     >
                       <p className="text-xs font-semibold text-[#141A17]">{opt.title}</p>
-                      <p className="mt-0.5 text-[11px] text-[#4F5B54]">{opt.desc}</p>
+                      <p className="mt-0.5 text-[11px] text-[#4B5750]">{opt.desc}</p>
                     </button>
                   );
                 })}
@@ -1784,7 +1986,7 @@ export function PropertySubmissionWizard({
                     }))
                   }
                   placeholder="Latitude (e.g. 3.8480)"
-                  className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs font-mono"
+                  className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs font-mono"
                 />
                 <input
                   type="number"
@@ -1798,9 +2000,26 @@ export function PropertySubmissionWizard({
                     }))
                   }
                   placeholder="Longitude (e.g. 11.5021)"
-                  className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs font-mono"
+                  className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs font-mono"
                 />
               </div>
+
+              {(() => {
+                if (form.latitude === null && form.longitude === null) return null;
+                const finding = detectSuspiciousCoordinates({
+                  latitude: form.latitude,
+                  longitude: form.longitude,
+                  citySlug: form.citySlug,
+                  countryCode: form.countryCode || 'CM',
+                  coordinateStatus: 'unverified',
+                });
+                if (!finding) return null;
+                return (
+                  <p className="rounded-lg border border-[#F28C28]/40 bg-[#FFF5EE] px-3 py-2 text-[11px] font-medium text-[#9A3412]">
+                    {finding.message}
+                  </p>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1809,7 +2028,7 @@ export function PropertySubmissionWizard({
         {step === 5 && (
           <div className="mt-5 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <label className="block text-xs font-medium text-[#4F5B54] sm:col-span-2">
+              <label className="block text-xs font-medium text-[#4B5750] sm:col-span-2">
                 {isSale ? 'Total Sale Price (Integer XAF)' : 'Rental / Stay Price (Integer XAF)'}
                 <input
                   type="number"
@@ -1823,16 +2042,16 @@ export function PropertySubmissionWizard({
                     }))
                   }
                   placeholder="e.g. 250000"
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 font-mono text-base font-bold tabular-nums text-[#141A17]"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 font-mono text-base font-bold tabular-nums text-[#141A17]"
                 />
               </label>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Currency
                 <select
                   value={form.currency}
                   onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value as CurrencyCode }))}
-                  className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2.5 font-mono text-sm"
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2.5 font-mono text-sm"
                 >
                   <option value="XAF">XAF (FCFA)</option>
                   <option value="XOF">XOF</option>
@@ -1843,7 +2062,7 @@ export function PropertySubmissionWizard({
             </div>
 
             {form.priceMinorUnits && form.priceMinorUnits > 0 && (
-              <div className="rounded-lg bg-[#EEF5F1] px-4 py-3 text-sm font-semibold text-[#0F3D2E]">
+              <div className="rounded-lg bg-[#ECF5EF] px-4 py-3 text-sm font-semibold text-[#14532D]">
                 Formatted Price Preview:{' '}
                 <span className="font-mono tabular-nums">
                   {formatMinorUnitsMoney(form.priceMinorUnits, form.currency, language)}
@@ -1858,7 +2077,7 @@ export function PropertySubmissionWizard({
                         : form.buildingSizeSqm ?? form.landSizeSqm;
                   const perSqm = computePricePerSqmMinorUnits(form.priceMinorUnits ?? 0, area);
                   return perSqm ? (
-                    <span className="ml-3 font-mono text-xs text-[#4F5B54]">
+                    <span className="ml-3 font-mono text-xs text-[#4B5750]">
                       ({formatMinorUnitsMoney(perSqm, form.currency, language)} / m²)
                     </span>
                   ) : null;
@@ -1872,13 +2091,13 @@ export function PropertySubmissionWizard({
                   type="checkbox"
                   checked={Boolean(form.isNegotiable)}
                   onChange={(e) => setForm((p) => ({ ...p, isNegotiable: e.target.checked }))}
-                  className="h-4 w-4 accent-[#0F3D2E]"
+                  className="h-4 w-4 accent-[#14532D]"
                 />
                 <span>Price is Negotiable</span>
               </label>
 
               {isLand && (
-                <label className="flex items-center gap-2 text-xs font-medium text-[#4F5B54]">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#4B5750]">
                   <span>Indicative Price per Standard Plot (optional XAF)</span>
                   <input
                     type="number"
@@ -1891,7 +2110,7 @@ export function PropertySubmissionWizard({
                       }))
                     }
                     placeholder="e.g. 15000000"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 font-mono text-xs text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 font-mono text-xs text-[#141A17]"
                   />
                 </label>
               )}
@@ -1899,7 +2118,7 @@ export function PropertySubmissionWizard({
 
             {!isSale && (
               <div>
-                <p className="text-xs font-medium text-[#4F5B54]">Billing Period</p>
+                <p className="text-xs font-medium text-[#4B5750]">Billing Period</p>
                 <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {(['daily', 'weekly', 'monthly', 'yearly'] as const).map((period) => (
                     <button
@@ -1908,8 +2127,8 @@ export function PropertySubmissionWizard({
                       onClick={() => setForm((p) => ({ ...p, rentalPeriod: period }))}
                       className={`rounded-lg border px-4 py-2.5 text-xs font-semibold capitalize ${
                         form.rentalPeriod === period
-                          ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                          : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                          ? 'border-[#14532D] bg-[#14532D] text-white'
+                          : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                       }`}
                     >
                       {period}
@@ -1925,10 +2144,10 @@ export function PropertySubmissionWizard({
         {step === 6 && (
           <div className="mt-5 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#0F3D2E]/50 bg-[#F7F6F2] p-6 text-center hover:bg-[#EEF5F1]">
-                <ImagePlus className="h-7 w-7 text-[#0F3D2E]" />
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#14532D]/50 bg-[#F7F7F5] p-6 text-center hover:bg-[#ECF5EF]">
+                <ImagePlus className="h-7 w-7 text-[#14532D]" />
                 <span className="mt-2 text-sm font-semibold text-[#141A17]">Upload Property Photos</span>
-                <span className="mt-1 text-xs text-[#4F5B54]">
+                <span className="mt-1 text-xs text-[#4B5750]">
                   JPEG, PNG, WEBP · Max 10 MB each · Auto-optimized
                 </span>
                 <input
@@ -1940,10 +2159,10 @@ export function PropertySubmissionWizard({
                 />
               </label>
 
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#E2DFD7] bg-[#F7F6F2] p-6 text-center hover:border-[#0F3D2E]">
-                <Film className="h-7 w-7 text-[#4F5B54]" />
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E4DF] bg-[#F7F7F5] p-6 text-center hover:border-[#14532D]">
+                <Film className="h-7 w-7 text-[#4B5750]" />
                 <span className="mt-2 text-sm font-semibold text-[#141A17]">Upload Property Videos</span>
-                <span className="mt-1 text-xs text-[#4F5B54]">
+                <span className="mt-1 text-xs text-[#4B5750]">
                   MP4, WEBM, MOV · Max 50 MB each · Up to 3 videos
                 </span>
                 <input
@@ -1957,7 +2176,7 @@ export function PropertySubmissionWizard({
             </div>
 
             {form.media.length === 0 ? (
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-6 text-center text-xs text-[#4F5B54]">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-6 text-center text-xs text-[#4B5750]">
                 No photos or videos uploaded yet. Real uploaded photos stay private in secure storage until your listing is approved by an administrator.
               </div>
             ) : (
@@ -1965,7 +2184,7 @@ export function PropertySubmissionWizard({
                 {form.media.map((item, idx) => (
                   <div
                     key={item.localId}
-                    className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#F7F6F2]"
+                    className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#F7F7F5]"
                   >
                     <div className="relative h-40 bg-[#141A17]">
                       {item.mediaType === 'video' ? (
@@ -1981,14 +2200,14 @@ export function PropertySubmissionWizard({
                       ) : null}
 
                       {item.isCover && item.mediaType === 'image' && (
-                        <span className="absolute left-2 top-2 rounded bg-[#0F3D2E] px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="absolute left-2 top-2 rounded bg-[#14532D] px-2 py-0.5 text-[11px] font-bold text-white">
                           Cover Photo
                         </span>
                       )}
                     </div>
 
                     <div className="space-y-2 p-3">
-                      <div className="flex items-center justify-between text-[11px] text-[#4F5B54]">
+                      <div className="flex items-center justify-between text-[11px] text-[#4B5750]">
                         <span className="font-mono">
                           {item.mediaType.toUpperCase()} · {Math.round(item.fileSizeBytes / 1024)} KB
                         </span>
@@ -2037,9 +2256,9 @@ export function PropertySubmissionWizard({
                                 })),
                               }))
                             }
-                            className="inline-flex items-center gap-1 rounded border border-[#E2DFD7] bg-white px-2 py-1 text-[11px] font-semibold text-[#141A17]"
+                            className="inline-flex items-center gap-1 rounded border border-[#E2E4DF] bg-white px-2 py-1 text-[11px] font-semibold text-[#141A17]"
                           >
-                            <Star className="h-3 w-3 text-[#B68D40]" /> Set Cover
+                            <Star className="h-3 w-3 text-[#F28C28]" /> Set Cover
                           </button>
                         )}
                         <div className="ml-auto flex items-center gap-1">
@@ -2053,7 +2272,7 @@ export function PropertySubmissionWizard({
                                 return { ...prev, media: next.map((m, i) => ({ ...m, sortOrder: i })) };
                               })
                             }
-                            className="rounded border border-[#E2DFD7] bg-white p-1 disabled:opacity-40"
+                            className="rounded border border-[#E2E4DF] bg-white p-1 disabled:opacity-40"
                             title="Move up"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
@@ -2068,7 +2287,7 @@ export function PropertySubmissionWizard({
                                 return { ...prev, media: next.map((m, i) => ({ ...m, sortOrder: i })) };
                               })
                             }
-                            className="rounded border border-[#E2DFD7] bg-white p-1 disabled:opacity-40"
+                            className="rounded border border-[#E2E4DF] bg-white p-1 disabled:opacity-40"
                             title="Move down"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
@@ -2104,7 +2323,7 @@ export function PropertySubmissionWizard({
         {step === 7 && (
           <div className="mt-5 space-y-5">
             <div>
-              <p className="text-xs font-medium text-[#4F5B54]">Amenities & Utilities</p>
+              <p className="text-xs font-medium text-[#4B5750]">Amenities & Utilities</p>
               <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                 {PHASE3_ADDITIONAL_AMENITIES.map((am) => {
                   const active = form.amenities.includes(am.slug);
@@ -2122,8 +2341,8 @@ export function PropertySubmissionWizard({
                       }
                       className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${
                         active
-                          ? 'border-[#0F3D2E] bg-[#EEF5F1] text-[#0F3D2E]'
-                          : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                          ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                          : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                       }`}
                     >
                       <span>{language === 'fr' ? am.nameFr : am.nameEn}</span>
@@ -2134,27 +2353,27 @@ export function PropertySubmissionWizard({
               </div>
             </div>
 
-            <label className="block text-xs font-medium text-[#4F5B54]">
+            <label className="block text-xs font-medium text-[#4B5750]">
               Additional Notes / Viewing Instructions
               <textarea
                 rows={4}
                 value={form.additionalNotes}
                 onChange={(e) => setForm((p) => ({ ...p, additionalNotes: e.target.value }))}
                 placeholder="Caution deposit terms, inspection hours, access instructions..."
-                className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-sm"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-sm"
               />
             </label>
 
             {/* Private Supporting Documents (Admin Review Only) */}
             {(isSale || isLand || isCommercial) && (
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-3">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <FileLock2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0F3D2E]" />
+                  <FileLock2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14532D]" />
                   <div>
                     <p className="text-xs font-bold text-[#141A17]">
                       Private Supporting Documents (Admin Verification Only — Never Public)
                     </p>
-                    <p className="text-[11px] text-[#4F5B54]">
+                    <p className="text-[11px] text-[#4B5750]">
                       Attach Titre Foncier scans, site plans, building permits, or commercial lease terms in private storage. Buyers only see a document count badge.
                     </p>
                   </div>
@@ -2164,7 +2383,7 @@ export function PropertySubmissionWizard({
                   <select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value as PrivateDocumentType)}
-                    className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
                   >
                     {(Object.keys(DOCUMENT_TYPE_META) as PrivateDocumentType[]).map((k) => (
                       <option key={k} value={k}>
@@ -2178,10 +2397,10 @@ export function PropertySubmissionWizard({
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                     placeholder="Document label (optional)"
-                    className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
                   />
 
-                  <label className="flex cursor-pointer items-center justify-center rounded-lg border border-[#0F3D2E] bg-white px-3 py-2 text-xs font-semibold text-[#0F3D2E] hover:bg-[#EEF5F1]">
+                  <label className="flex cursor-pointer items-center justify-center rounded-lg border border-[#14532D] bg-white px-3 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#ECF5EF]">
                     <span>{uploadingDoc ? 'Uploading...' : 'Attach PDF / Scan'}</span>
                     <input
                       type="file"
@@ -2197,13 +2416,13 @@ export function PropertySubmissionWizard({
                 </div>
 
                 {privateDocs.length > 0 && (
-                  <div className="space-y-1.5 border-t border-[#E2DFD7] pt-2.5 text-xs">
+                  <div className="space-y-1.5 border-t border-[#E2E4DF] pt-2.5 text-xs">
                     {privateDocs.map((d) => (
                       <div key={d.id} className="flex items-center justify-between gap-2 rounded bg-white px-3 py-1.5">
                         <span className="truncate font-medium text-[#141A17]">
                           {d.title} ({d.documentType.replace(/_/g, ' ')})
                         </span>
-                        <span className="font-mono text-[11px] text-[#0F3D2E]">{d.reviewStatus}</span>
+                        <span className="font-mono text-[11px] text-[#14532D]">{d.reviewStatus}</span>
                       </div>
                     ))}
                   </div>
@@ -2216,13 +2435,13 @@ export function PropertySubmissionWizard({
         {/* STEP 8 — ADVERTISER INFORMATION & AGENCY MEMBERSHIP */}
         {step === 8 && (
           <div className="mt-5 space-y-5">
-            <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-              <p className="text-xs text-[#4F5B54]">Authenticated Advertiser Account</p>
+            <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+              <p className="text-xs text-[#4B5750]">Authenticated Advertiser Account</p>
               <p className="mt-1 text-sm font-bold text-[#141A17]">{session.user.email}</p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-[#4F5B54]">Advertiser Role on This Listing</p>
+              <p className="text-xs font-medium text-[#4B5750]">Advertiser Role on This Listing</p>
               <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {ADVERTISER_ROLES.map((role) => {
                   const selected = form.advertiserRole === role.value;
@@ -2242,8 +2461,8 @@ export function PropertySubmissionWizard({
                       }
                       className={`rounded-xl border p-4 text-left ${
                         selected
-                          ? 'border-[#0F3D2E] bg-[#EEF5F1] text-[#0F3D2E]'
-                          : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                          ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                          : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                       }`}
                     >
                       <p className="text-sm font-semibold">
@@ -2256,9 +2475,9 @@ export function PropertySubmissionWizard({
             </div>
 
             {form.advertiserRole === 'agency_representative' && (
-              <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+              <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#141A17]">
-                  <Building2 className="h-4 w-4 text-[#0F3D2E]" />
+                  <Building2 className="h-4 w-4 text-[#14532D]" />
                   <span>Verified Agency Selection</span>
                 </div>
                 {agencies.length === 0 ? (
@@ -2267,7 +2486,7 @@ export function PropertySubmissionWizard({
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Select Agency
                       <select
                         value={form.agencyId ?? ''}
@@ -2278,7 +2497,7 @@ export function PropertySubmissionWizard({
                             assignedAgentUserId: null,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                       >
                         <option value="">Choose active agency...</option>
                         {agencies.map((ag) => (
@@ -2290,7 +2509,7 @@ export function PropertySubmissionWizard({
                     </label>
 
                     {selectedAgency && selectedAgency.canAssignAgents && (
-                      <label className="block text-xs font-medium text-[#4F5B54]">
+                      <label className="block text-xs font-medium text-[#4B5750]">
                         Responsible Agency Agent (optional)
                         <select
                           value={form.assignedAgentUserId ?? ''}
@@ -2300,7 +2519,7 @@ export function PropertySubmissionWizard({
                               assignedAgentUserId: e.target.value || null,
                             }))
                           }
-                          className="mt-1.5 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2.5 text-sm"
+                          className="mt-1.5 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2.5 text-sm"
                         >
                           <option value="">Unassigned (self)</option>
                           {selectedAgency.members.map((m) => (
@@ -2321,18 +2540,18 @@ export function PropertySubmissionWizard({
         {/* STEP 9 — REVIEW & SUBMIT */}
         {step === 9 && (
           <div className="mt-5 space-y-5">
-            <div className="rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-4 text-xs font-medium text-[#0F3D2E]">
+            <div className="rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-4 text-xs font-medium text-[#14532D]">
               {t.owner.adminReviewNotice}
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4F5B54]">Category & Type</span>
+                  <span className="text-xs font-semibold text-[#4B5750]">Category & Type</span>
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="text-xs font-semibold text-[#0F3D2E] underline"
+                    className="text-xs font-semibold text-[#14532D] underline"
                   >
                     Edit
                   </button>
@@ -2342,18 +2561,18 @@ export function PropertySubmissionWizard({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4F5B54]">Pricing</span>
+                  <span className="text-xs font-semibold text-[#4B5750]">Pricing</span>
                   <button
                     type="button"
                     onClick={() => setStep(5)}
-                    className="text-xs font-semibold text-[#0F3D2E] underline"
+                    className="text-xs font-semibold text-[#14532D] underline"
                   >
                     Edit
                   </button>
                 </div>
-                <p className="mt-2 font-mono text-base font-bold tabular-nums text-[#0F3D2E]">
+                <p className="mt-2 font-mono text-base font-bold tabular-nums text-[#14532D]">
                   {form.priceMinorUnits
                     ? formatMinorUnitsMoney(form.priceMinorUnits, form.currency, language)
                     : 'Not set'}
@@ -2361,28 +2580,28 @@ export function PropertySubmissionWizard({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4F5B54]">Property Information</span>
+                  <span className="text-xs font-semibold text-[#4B5750]">Property Information</span>
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="text-xs font-semibold text-[#0F3D2E] underline"
+                    className="text-xs font-semibold text-[#14532D] underline"
                   >
                     Edit
                   </button>
                 </div>
                 <p className="mt-2 text-sm font-bold text-[#141A17]">{form.title || 'Untitled'}</p>
-                <p className="mt-1 line-clamp-3 text-xs text-[#4F5B54]">{form.description}</p>
+                <p className="mt-1 line-clamp-3 text-xs text-[#4B5750]">{form.description}</p>
               </div>
 
-              <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4F5B54]">Location & Media</span>
+                  <span className="text-xs font-semibold text-[#4B5750]">Location & Media</span>
                   <button
                     type="button"
                     onClick={() => setStep(4)}
-                    className="text-xs font-semibold text-[#0F3D2E] underline"
+                    className="text-xs font-semibold text-[#14532D] underline"
                   >
                     Edit
                   </button>
@@ -2391,7 +2610,7 @@ export function PropertySubmissionWizard({
                   {form.neighbourhood ? `${form.neighbourhood}, ` : ''}
                   {form.citySlug} ({form.regionCode})
                 </p>
-                <p className="mt-1 text-xs text-[#4F5B54]">
+                <p className="mt-1 text-xs text-[#4B5750]">
                   {form.media.filter((m) => m.uploadStatus === 'uploaded').length} uploaded media file(s) ·{' '}
                   {form.amenities.length} amenities selected
                 </p>
@@ -2401,7 +2620,7 @@ export function PropertySubmissionWizard({
         )}
 
         {/* Step Footer Controls */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFECE6] pt-5">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFEFEA] pt-5">
           <button
             type="button"
             disabled={step <= 1 || busy}
@@ -2409,7 +2628,7 @@ export function PropertySubmissionWizard({
               setError(null);
               setStep((s) => Math.max(1, s - 1));
             }}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-white px-4 py-2.5 text-xs font-semibold text-[#141A17] disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-white px-4 py-2.5 text-xs font-semibold text-[#141A17] disabled:opacity-40"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back</span>
@@ -2428,7 +2647,7 @@ export function PropertySubmissionWizard({
                   setError(null);
                   setStep((s) => Math.min(9, s + 1));
                 }}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843]"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
               >
                 <span>Continue</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -2438,7 +2657,7 @@ export function PropertySubmissionWizard({
                 type="button"
                 disabled={busy}
                 onClick={handleSubmitFinal}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0F3D2E] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{busy ? 'Submitting...' : t.owner.submitForApproval}</span>

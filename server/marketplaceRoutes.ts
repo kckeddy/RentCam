@@ -155,9 +155,12 @@ export function mapSupabasePropertyRow(row: Record<string, unknown>): PropertyLi
     rentalPeriod: (row.rental_period ?? null) as PropertyListing['rentalPeriod'],
     countryCode: countryRel?.iso_code ?? 'CM',
     regionCode: regRel?.code ?? 'CE',
+    division: row.division ? String(row.division) : null,
+    subdivision: row.subdivision ? String(row.subdivision) : null,
     citySlug: cityRel?.slug ?? 'yaounde',
     cityName: cityRel?.name_en ?? 'Yaounde',
     neighbourhood: row.neighbourhood ? String(row.neighbourhood) : null,
+    streetName: row.street_name ? String(row.street_name) : null,
     address: row.address ? String(row.address) : null,
     streetOrLandmark: row.street_or_landmark ? String(row.street_or_landmark) : null,
     latitude: row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null,
@@ -294,7 +297,7 @@ export const PROPERTY_SELECT_QUERY = `
   property_condition, advertiser_role, land_dimensions, zoning_type, land_documentation,
   additional_notes, rejection_reason, moderation_notes, submitted_at, wizard_step,
   view_count, is_negotiable, price_per_sqm_minor_units, ready_for_occupation, sold_declared_at,
-  price_minor_units, currency_code, rental_period, neighbourhood, address, street_or_landmark,
+  price_minor_units, currency_code, rental_period, division, subdivision, neighbourhood, street_name, address, street_or_landmark,
   latitude, longitude, location_precision, location_visibility, coordinate_status, coordinate_source, location_verified_at,
   bedrooms, bathrooms, toilets, land_size_sqm, building_size_sqm,
   furnished_status, availability_status, moderation_status, featured_status,
@@ -461,6 +464,16 @@ export function createMarketplaceRouter({
         if (cityRow) query = query.eq('city_id', cityRow.id);
       }
 
+      if (filters.division) {
+        const cleanDiv = filters.division.replace(/[%_]/g, '');
+        query = query.ilike('division', `%${cleanDiv}%`);
+      }
+
+      if (filters.subdivision) {
+        const cleanSub = filters.subdivision.replace(/[%_]/g, '');
+        query = query.ilike('subdivision', `%${cleanSub}%`);
+      }
+
       if (filters.neighbourhood) {
         const cleanNeighbourhood = filters.neighbourhood.replace(/[%_]/g, '');
         query = query.ilike('neighbourhood', `%${cleanNeighbourhood}%`);
@@ -481,7 +494,11 @@ export function createMarketplaceRouter({
         typeof filters.west === 'number';
       const hasRadius = hasCenter && typeof filters.radiusKm === 'number' && filters.radiusKm > 0;
       const needsPostSanitizeGeoFilter =
-        hasBounds || hasRadius || Boolean(filters.hasCoordinatesOnly) || filters.sort === 'nearest';
+        hasBounds ||
+        hasRadius ||
+        Boolean(filters.hasCoordinatesOnly) ||
+        Boolean(filters.verifiedOnly) ||
+        filters.sort === 'nearest';
 
       if (filters.sort === 'price_asc') {
         query = query.order('price_minor_units', { ascending: true });
@@ -521,6 +538,14 @@ export function createMarketplaceRouter({
 
       if (filters.amenities && filters.amenities.length > 0) {
         mapped = mapped.filter((p) => filters.amenities!.every((a) => p.amenities.includes(a)));
+      }
+      if (filters.verifiedOnly === true) {
+        mapped = mapped.filter(
+          (p) =>
+            p.propertyVerificationStatus === 'VERIFIED' ||
+            p.advertiser?.verificationStatus === 'verified' ||
+            p.advertiser?.agencyVerificationStatus === 'verified',
+        );
       }
 
       if (hasCenter) {
@@ -777,7 +802,10 @@ export function createMarketplaceRouter({
         price_minor_units: payload.priceMinorUnits,
         currency_code: payload.currency,
         rental_period: payload.rentalPeriod ?? null,
+        division: payload.division ?? null,
+        subdivision: payload.subdivision ?? null,
         neighbourhood: payload.neighbourhood ?? null,
+        street_name: payload.streetName ?? null,
         address: payload.address ?? null,
         street_or_landmark: payload.streetOrLandmark ?? null,
         latitude: payload.latitude ?? null,

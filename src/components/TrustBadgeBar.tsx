@@ -55,10 +55,10 @@ export function TrustBadgeBar({
           const isEmerald = badge.tone === 'emerald';
           const isSlate = badge.tone === 'slate';
           const toneCls = isEmerald
-            ? 'border-[#0F3D2E]/25 bg-[#EAF3EF] text-[#0F3D2E]'
+            ? 'border-[#14532D]/25 bg-[#EAF3EF] text-[#14532D]'
             : isSlate
-              ? 'border-[#D8D4CA] bg-[#F7F6F2] text-[#2D3832]'
-              : 'border-[#E2DFD7] bg-white text-[#5D6962]';
+              ? 'border-[#D8D4CA] bg-[#F7F7F5] text-[#2D3832]'
+              : 'border-[#E2E4DF] bg-white text-[#5D6962]';
 
           return (
             <button
@@ -69,7 +69,7 @@ export function TrustBadgeBar({
                 setOpenCode((prev) => (prev === badge.code ? null : badge.code));
               }}
               title={language === 'fr' ? badge.explanationFr : badge.explanationEn}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[#0F3D2E]/40 ${toneCls}`}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[#14532D]/40 ${toneCls}`}
             >
               <BadgeIcon code={badge.code} />
               <span>{language === 'fr' ? badge.labelFr : badge.labelEn}</span>
@@ -82,7 +82,7 @@ export function TrustBadgeBar({
       {activeExplanation && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="rounded-lg border border-[#E2DFD7] bg-[#FBFBF9] px-3 py-2 text-[11px] leading-relaxed text-[#4F5B54]"
+          className="rounded-lg border border-[#E2E4DF] bg-[#FBFBF9] px-3 py-2 text-[11px] leading-relaxed text-[#4B5750]"
         >
           <span className="font-semibold text-[#141A17]">
             {language === 'fr' ? activeExplanation.labelFr : activeExplanation.labelEn}:{' '}

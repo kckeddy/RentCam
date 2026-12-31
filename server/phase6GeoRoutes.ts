@@ -10,18 +10,27 @@ import { HOME_MARKETPLACE_CARDS } from '../shared/constants/marketplace';
 import {
   calculateHaversineDistanceKm,
   CAMEROON_CITY_CENTROIDS,
+  CAMEROON_COUNTRY_BOUNDS,
   CAMEROON_DEFAULT_CENTER,
   CAMEROON_NEIGHBOURHOOD_CENTROIDS,
   clusterPropertiesForMap,
+  computeBoundingBoxFromCenter,
+  detectDuplicateCoordinatePairs,
   detectSuspiciousCoordinates,
+  getNeighbourhoodBounds,
+  getQuarterSearchArea,
   isValidCoordinatePair,
+  isVerifiedListingOrAdvertiser,
   isWithinBoundingBox,
+  normalizeGeoText,
+  parseLocationQuery,
   resolveEffectiveLocationPrecision,
   sanitizePublicPropertyLocation,
 } from '../shared/geo/geospatial';
 import type { AppRole } from '../shared/types/domain';
 import type {
   GeocodeSuggestion,
+  MapBoundingBox,
   NearbyPlaceCategory,
   NearbyPlaceItem,
   PropertyListing,
@@ -79,6 +88,82 @@ interface CachedNearbyEntry {
 
 const nearbyPlacesCache = new Map<string, CachedNearbyEntry>();
 const NEARBY_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface CachedGeocodeEntry {
+  expiresAt: number;
+  payload: Record<string, unknown>;
+}
+
+const geocodeCache = new Map<string, CachedGeocodeEntry>();
+const GEOCODE_CACHE_TTL_MS = 15 * 60 * 1000;
+
+const ipRateWindow = new Map<string, { count: number; resetAt: number }>();
+const GEOCODE_RATE_LIMIT_MAX = 20;
+const GEOCODE_RATE_WINDOW_MS = 60 * 1000;
+
+function checkGeocodeRateLimit(req: Request): boolean {
+  const ip = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 80);
+  const now = Date.now();
+  const entry = ipRateWindow.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    ipRateWindow.set(ip, { count: 1, resetAt: now + GEOCODE_RATE_WINDOW_MS });
+    if (ipRateWindow.size > 500) {
+      for (const [k, v] of ipRateWindow.entries()) {
+        if (v.resetAt <= now) ipRateWindow.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= GEOCODE_RATE_LIMIT_MAX) return false;
+  entry.count += 1;
+  return true;
+}
+
+const geocodeQuerySchema = z.object({
+  country: z.string().trim().max(80).default('Cameroon'),
+  countryCode: z.string().trim().max(4).default('CM'),
+  region: z.string().trim().max(80).optional(),
+  division: z.string().trim().max(100).optional(),
+  subdivision: z.string().trim().max(100).optional(),
+  city: z.string().trim().max(100).optional(),
+  citySlug: z.string().trim().max(80).optional(),
+  neighbourhood: z.string().trim().max(120).optional(),
+  street: z.string().trim().max(160).optional(),
+  address: z.string().trim().max(240).optional(),
+});
+
+const reverseGeocodeQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
+
+function parseNominatimBbox(bbox?: string[] | null): MapBoundingBox | null {
+  if (!Array.isArray(bbox) || bbox.length !== 4) return null;
+  const south = Number(bbox[0]);
+  const north = Number(bbox[1]);
+  const west = Number(bbox[2]);
+  const east = Number(bbox[3]);
+  if (
+    Number.isFinite(south) &&
+    Number.isFinite(north) &&
+    Number.isFinite(west) &&
+    Number.isFinite(east)
+  ) {
+    return { north, south, east, west };
+  }
+  return null;
+}
+
+function resolveCitySlugByName(name: string | null | undefined): string | null {
+  const norm = normalizeGeoText(name);
+  if (!norm) return null;
+  for (const [slug, info] of Object.entries(CAMEROON_CITY_CENTROIDS)) {
+    if (slug === norm || normalizeGeoText(info.nameEn) === norm || normalizeGeoText(info.nameFr) === norm) {
+      return slug;
+    }
+  }
+  return null;
+}
 
 function buildOverpassTagFilters(categories: NearbyPlaceCategory[]): string[] {
   const filters: string[] = [];
@@ -171,13 +256,14 @@ export function createPhase6GeoRouter({
   });
 
   // ============================================================================
-  // 2. LOCATION SEARCH & AUTOCOMPLETE (DB + BUILT-IN CENTROIDS + OPTIONAL PROXY)
+  // 2. LOCATION SEARCH & AUTOCOMPLETE (DB + EXPANDED CENTROIDS + BOUNDING BOXES)
   // ============================================================================
   router.get('/geo/autocomplete', async (req, res) => {
-    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
     const countryCode =
-      typeof req.query.countryCode === 'string' ? req.query.countryCode.trim().toUpperCase() : 'CM';
-    const qLower = q.toLowerCase();
+      typeof req.query.countryCode === 'string' ? req.query.countryCode.trim().toUpperCase().slice(0, 3) : 'CM';
+    const parsedQuery = parseLocationQuery(q);
+    const qNorm = parsedQuery.normalized;
 
     const suggestions: GeocodeSuggestion[] = [];
     const seenIds = new Set<string>();
@@ -191,27 +277,38 @@ export function createPhase6GeoRouter({
     const serviceClient = createServiceClient();
     if (serviceClient) {
       try {
+        const searchTerm = (parsedQuery.neighbourhood ?? q.split(',')[0] ?? q).replace(/[%_]/g, '').trim();
         const [{ data: dbCities }, { data: dbLocs }] = await Promise.all([
           serviceClient
             .from('cities')
             .select('slug, name_en, name_fr, regions(code, name_en)')
             .eq('is_active', true)
             .limit(40),
-          q.length >= 1
+          searchTerm.length >= 1
             ? serviceClient
                 .from('property_locations')
-                .select('name, slug, latitude, longitude, cities(slug, name_en, regions(code))')
-                .ilike('name', `%${q.replace(/[%_]/g, '')}%`)
-                .limit(15)
+                .select(
+                  'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug, name_en, regions(code))',
+                )
+                .eq('is_active', true)
+                .ilike('neighbourhood_name', `%${searchTerm}%`)
+                .limit(20)
             : serviceClient
                 .from('property_locations')
-                .select('name, slug, latitude, longitude, cities(slug, name_en, regions(code))')
-                .limit(12),
+                .select(
+                  'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug, name_en, regions(code))',
+                )
+                .eq('is_active', true)
+                .eq('is_popular', true)
+                .limit(14),
         ]);
 
         for (const loc of dbLocs ?? []) {
           const cityRel = loc.cities as { slug?: string; name_en?: string; regions?: { code?: string } | null } | null;
           const citySlug = cityRel?.slug;
+          if (parsedQuery.citySlug && citySlug && citySlug !== parsedQuery.citySlug) {
+            continue;
+          }
           const centroid = citySlug ? CAMEROON_CITY_CENTROIDS[citySlug] : undefined;
           const lat =
             loc.latitude !== null && loc.latitude !== undefined
@@ -221,22 +318,40 @@ export function createPhase6GeoRouter({
             loc.longitude !== null && loc.longitude !== undefined
               ? Number(loc.longitude)
               : centroid?.lng ?? null;
+          const locName = String(loc.neighbourhood_name ?? '');
+          if (!locName || lat === null || lng === null) continue;
 
-          if (lat !== null && lng !== null) {
-            addSuggestion({
-              id: `loc-${citySlug ?? 'cm'}-${loc.slug}`,
-              label: `${loc.name}, ${cityRel?.name_en ?? 'Cameroon'}`,
-              subtitle: 'Neighbourhood · Cameroon',
-              kind: 'neighbourhood',
-              countryCode: 'CM',
-              regionCode: cityRel?.regions?.code ?? centroid?.regionCode ?? null,
-              citySlug: citySlug ?? null,
-              neighbourhood: String(loc.name),
-              latitude: lat,
-              longitude: lng,
-              source: 'database',
-            });
-          }
+          const bounds: MapBoundingBox =
+            loc.bounds_north != null &&
+            loc.bounds_south != null &&
+            loc.bounds_east != null &&
+            loc.bounds_west != null
+              ? {
+                  north: Number(loc.bounds_north),
+                  south: Number(loc.bounds_south),
+                  east: Number(loc.bounds_east),
+                  west: Number(loc.bounds_west),
+                }
+              : computeBoundingBoxFromCenter(lat, lng, 1.8);
+
+          addSuggestion({
+            id: `loc-${citySlug ?? 'cm'}-${loc.slug}`,
+            label: `${locName}, ${cityRel?.name_en ?? 'Cameroon'}`,
+            subtitle: [loc.municipality, 'Quarter · Cameroon'].filter(Boolean).join(' · '),
+            kind: 'neighbourhood',
+            countryCode: 'CM',
+            countryName: 'Cameroon',
+            regionCode: cityRel?.regions?.code ?? centroid?.regionCode ?? null,
+            citySlug: citySlug ?? null,
+            cityName: cityRel?.name_en ?? null,
+            division: loc.division ? String(loc.division) : null,
+            subdivision: loc.municipality ? String(loc.municipality) : null,
+            neighbourhood: locName,
+            latitude: lat,
+            longitude: lng,
+            bounds,
+            source: 'database',
+          });
         }
 
         for (const city of dbCities ?? []) {
@@ -244,10 +359,11 @@ export function createPhase6GeoRouter({
           const nameEn = String(city.name_en);
           const nameFr = String(city.name_fr);
           if (
-            qLower &&
-            !nameEn.toLowerCase().includes(qLower) &&
-            !nameFr.toLowerCase().includes(qLower) &&
-            !slug.includes(qLower)
+            qNorm &&
+            !normalizeGeoText(nameEn).includes(qNorm) &&
+            !normalizeGeoText(nameFr).includes(qNorm) &&
+            !slug.includes(qNorm) &&
+            parsedQuery.citySlug !== slug
           ) {
             continue;
           }
@@ -260,11 +376,14 @@ export function createPhase6GeoRouter({
             subtitle: `${regRel?.name_en ?? centroid.regionCode} Region · City`,
             kind: 'city',
             countryCode: 'CM',
+            countryName: 'Cameroon',
             regionCode: regRel?.code ?? centroid.regionCode,
             citySlug: slug,
+            cityName: nameEn,
             neighbourhood: null,
             latitude: centroid.lat,
             longitude: centroid.lng,
+            bounds: computeBoundingBoxFromCenter(centroid.lat, centroid.lng, 11),
             source: 'database',
           });
         }
@@ -273,35 +392,76 @@ export function createPhase6GeoRouter({
       }
     }
 
-    // Built-in Cameroon neighbourhoods & cities
+    // Prioritize exact/compound parsed quarter hit first (e.g. "Bastos, Yaoundé", "Bonamoussadi, Douala")
+    if (parsedQuery.matchedKind === 'neighbourhood' && parsedQuery.neighbourhood && parsedQuery.citySlug) {
+      const refArea = getQuarterSearchArea(parsedQuery.neighbourhood, parsedQuery.citySlug);
+      if (refArea) {
+        addSuggestion({
+          id: `loc-${refArea.ref.citySlug}-${refArea.ref.slug}`,
+          label: `${refArea.ref.name}, ${refArea.ref.cityNameEn}`,
+          subtitle: [refArea.ref.subdivision, 'Quarter · Cameroon'].filter(Boolean).join(' · '),
+          kind: 'neighbourhood',
+          countryCode: 'CM',
+          countryName: 'Cameroon',
+          regionCode: refArea.ref.regionCode,
+          citySlug: refArea.ref.citySlug,
+          cityName: refArea.ref.cityNameEn,
+          division: refArea.ref.division ?? null,
+          subdivision: refArea.ref.subdivision ?? null,
+          neighbourhood: refArea.ref.name,
+          latitude: refArea.lat,
+          longitude: refArea.lng,
+          bounds: refArea.bounds,
+          source: 'reference',
+        });
+      }
+    }
+
+    // Built-in Cameroon neighbourhoods (accent-insensitive & compound-aware)
     for (const hood of CAMEROON_NEIGHBOURHOOD_CENTROIDS) {
+      const hoodNorm = normalizeGeoText(hood.name);
+      const cityNorm = normalizeGeoText(hood.cityNameEn);
+      const combinedNorm = `${hoodNorm} ${cityNorm}`;
+      const matchesCity = parsedQuery.citySlug ? hood.citySlug === parsedQuery.citySlug : true;
       if (
-        qLower &&
-        !hood.name.toLowerCase().includes(qLower) &&
-        !hood.cityNameEn.toLowerCase().includes(qLower)
+        qNorm &&
+        !(
+          hoodNorm.includes(qNorm) ||
+          cityNorm.includes(qNorm) ||
+          combinedNorm.includes(qNorm) ||
+          (parsedQuery.neighbourhood && hoodNorm === normalizeGeoText(parsedQuery.neighbourhood) && matchesCity) ||
+          (matchesCity && parsedQuery.tokens.length > 0 && parsedQuery.tokens.every((t) => combinedNorm.includes(t)))
+        )
       ) {
         continue;
       }
       addSuggestion({
         id: `loc-${hood.citySlug}-${hood.slug}`,
         label: `${hood.name}, ${hood.cityNameEn}`,
-        subtitle: 'Neighbourhood · Cameroon',
+        subtitle: [hood.subdivision, 'Quarter · Cameroon'].filter(Boolean).join(' · '),
         kind: 'neighbourhood',
         countryCode: 'CM',
+        countryName: 'Cameroon',
         regionCode: hood.regionCode,
         citySlug: hood.citySlug,
+        cityName: hood.cityNameEn,
+        division: hood.division ?? null,
+        subdivision: hood.subdivision ?? null,
         neighbourhood: hood.name,
         latitude: hood.lat,
         longitude: hood.lng,
+        bounds: getNeighbourhoodBounds(hood),
         source: 'reference',
       });
     }
 
     for (const city of CAMEROON_CITIES) {
+      const cityNorm = normalizeGeoText(city.nameEn);
       if (
-        qLower &&
-        !city.nameEn.toLowerCase().includes(qLower) &&
-        !city.nameFr.toLowerCase().includes(qLower)
+        qNorm &&
+        !cityNorm.includes(qNorm) &&
+        !normalizeGeoText(city.nameFr).includes(qNorm) &&
+        parsedQuery.citySlug !== city.slug
       ) {
         continue;
       }
@@ -313,23 +473,26 @@ export function createPhase6GeoRouter({
         subtitle: `${city.regionCode} Region · Cameroon`,
         kind: 'city',
         countryCode: 'CM',
+        countryName: 'Cameroon',
         regionCode: city.regionCode,
         citySlug: city.slug,
+        cityName: city.nameEn,
         neighbourhood: null,
         latitude: centroid.lat,
         longitude: centroid.lng,
+        bounds: computeBoundingBoxFromCenter(centroid.lat, centroid.lng, 11),
         source: 'reference',
       });
     }
 
     for (const region of CAMEROON_REGIONS) {
       if (
-        !qLower ||
-        region.nameEn.toLowerCase().includes(qLower) ||
-        region.nameFr.toLowerCase().includes(qLower) ||
-        region.capitalCity.toLowerCase().includes(qLower)
+        !qNorm ||
+        normalizeGeoText(region.nameEn).includes(qNorm) ||
+        normalizeGeoText(region.nameFr).includes(qNorm) ||
+        normalizeGeoText(region.capitalCity).includes(qNorm)
       ) {
-        const capSlug = region.capitalCity.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const capSlug = normalizeGeoText(region.capitalCity).replace(/\s+/g, '-');
         const centroid = CAMEROON_CITY_CENTROIDS[capSlug] ?? CAMEROON_DEFAULT_CENTER;
         addSuggestion({
           id: `region-${region.code}`,
@@ -337,90 +500,552 @@ export function createPhase6GeoRouter({
           subtitle: `Capital: ${region.capitalCity}`,
           kind: 'region',
           countryCode: 'CM',
+          countryName: 'Cameroon',
           regionCode: region.code,
           citySlug: null,
           neighbourhood: null,
           latitude: centroid.lat,
           longitude: centroid.lng,
+          bounds: computeBoundingBoxFromCenter(centroid.lat, centroid.lng, 45),
           source: 'reference',
         });
       }
     }
 
-    // Optional server-side external geocoder proxy (only when query >= 3 chars and local matches are sparse)
-    if (q.length >= 3 && suggestions.length < 5 && process.env.DISABLE_EXTERNAL_GEOCODER !== '1') {
-      try {
-        const provider = (process.env.GEOCODER_PROVIDER || 'nominatim').toLowerCase();
-        if (provider === 'mapbox' && process.env.MAPBOX_ACCESS_TOKEN) {
-          const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?country=${encodeURIComponent(countryCode)}&limit=4&access_token=${encodeURIComponent(process.env.MAPBOX_ACCESS_TOKEN)}`;
-          const resp = await fetch(url, { signal: AbortSignal.timeout(3000) });
-          if (resp.ok) {
-            const payload = (await resp.json()) as {
-              features?: Array<{ id?: string; place_name?: string; center?: [number, number] }>;
-            };
-            for (const f of payload.features ?? []) {
-              if (Array.isArray(f.center) && f.center.length === 2) {
-                addSuggestion({
-                  id: `ext-${f.id ?? f.place_name}`,
-                  label: String(f.place_name ?? q),
-                  subtitle: 'Geocoded address / landmark',
-                  kind: 'geocoded',
-                  countryCode,
-                  regionCode: null,
-                  citySlug: null,
-                  neighbourhood: null,
-                  latitude: Number(f.center[1]),
-                  longitude: Number(f.center[0]),
-                  source: 'external_geocoder',
-                });
-              }
-            }
-          }
-        } else {
-          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=${encodeURIComponent(countryCode.toLowerCase())}&limit=4`;
-          const resp = await fetch(nominatimUrl, {
-            headers: {
-              'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RENTCAM-Marketplace/1.0',
-              Accept: 'application/json',
-            },
-            signal: AbortSignal.timeout(3000),
-          });
-          if (resp.ok) {
-            const rows = (await resp.json()) as Array<{
-              place_id?: number;
-              display_name?: string;
-              lat?: string;
-              lon?: string;
-            }>;
-            for (const row of rows) {
-              const lat = Number(row.lat);
-              const lng = Number(row.lon);
-              if (isValidCoordinatePair(lat, lng)) {
-                addSuggestion({
-                  id: `osm-${row.place_id ?? `${lat}-${lng}`}`,
-                  label: String(row.display_name ?? q).split(',').slice(0, 3).join(', '),
-                  subtitle: 'OpenStreetMap place / landmark',
-                  kind: 'geocoded',
-                  countryCode,
-                  regionCode: null,
-                  citySlug: null,
-                  neighbourhood: null,
-                  latitude: lat,
-                  longitude: lng,
-                  source: 'external_geocoder',
-                });
-              }
-            }
-          }
+    if (!qNorm || qNorm === 'cameroon' || qNorm === 'cameroun') {
+      addSuggestion({
+        id: 'country-CM',
+        label: 'Cameroon',
+        subtitle: 'Country · All regions',
+        kind: 'country',
+        countryCode: 'CM',
+        countryName: 'Cameroon',
+        regionCode: null,
+        citySlug: null,
+        neighbourhood: null,
+        latitude: CAMEROON_DEFAULT_CENTER.lat,
+        longitude: CAMEROON_DEFAULT_CENTER.lng,
+        bounds: CAMEROON_COUNTRY_BOUNDS,
+        source: 'reference',
+      });
+    }
+
+    // Optional server-side external geocoder proxy (cached + rate-limited, only when local matches are sparse)
+    if (
+      q.length >= 3 &&
+      suggestions.length < 5 &&
+      process.env.DISABLE_EXTERNAL_GEOCODER !== '1' &&
+      checkGeocodeRateLimit(req)
+    ) {
+      const cacheKey = `auto:${countryCode}:${qNorm}`;
+      const cached = geocodeCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.payload.items)) {
+        for (const item of cached.payload.items as GeocodeSuggestion[]) {
+          addSuggestion(item);
         }
-      } catch {
-        // Honest fallback: return local DB + reference suggestions only, never fabricate external pins
+      } else {
+        const fetchedExt: GeocodeSuggestion[] = [];
+        try {
+          const provider = (process.env.GEOCODER_PROVIDER || 'nominatim').toLowerCase();
+          if (provider === 'mapbox' && process.env.MAPBOX_ACCESS_TOKEN) {
+            const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?country=${encodeURIComponent(countryCode)}&limit=4&access_token=${encodeURIComponent(process.env.MAPBOX_ACCESS_TOKEN)}`;
+            const resp = await fetch(url, { signal: AbortSignal.timeout(3000) });
+            if (resp.ok) {
+              const payload = (await resp.json()) as {
+                features?: Array<{ id?: string; place_name?: string; center?: [number, number] }>;
+              };
+              for (const f of payload.features ?? []) {
+                if (Array.isArray(f.center) && f.center.length === 2) {
+                  const lat = Number(f.center[1]);
+                  const lng = Number(f.center[0]);
+                  if (isValidCoordinatePair(lat, lng)) {
+                    fetchedExt.push({
+                      id: `ext-${f.id ?? f.place_name}`,
+                      label: String(f.place_name ?? q),
+                      subtitle: 'Geocoded address / landmark',
+                      kind: 'geocoded',
+                      countryCode,
+                      regionCode: null,
+                      citySlug: null,
+                      neighbourhood: null,
+                      latitude: lat,
+                      longitude: lng,
+                      bounds: computeBoundingBoxFromCenter(lat, lng, 1.5),
+                      source: 'external_geocoder',
+                    });
+                  }
+                }
+              }
+            }
+          } else {
+            const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&q=${encodeURIComponent(q)}&countrycodes=${encodeURIComponent(countryCode.toLowerCase())}&limit=4`;
+            const resp = await fetch(nominatimUrl, {
+              headers: {
+                'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RENTCAM-Marketplace/1.0',
+                Accept: 'application/json',
+              },
+              signal: AbortSignal.timeout(3000),
+            });
+            if (resp.ok) {
+              const rows = (await resp.json()) as Array<{
+                place_id?: number;
+                display_name?: string;
+                lat?: string;
+                lon?: string;
+                boundingbox?: string[];
+                address?: {
+                  suburb?: string;
+                  neighbourhood?: string;
+                  city?: string;
+                  town?: string;
+                  road?: string;
+                };
+              }>;
+              for (const row of rows) {
+                const lat = Number(row.lat);
+                const lng = Number(row.lon);
+                if (isValidCoordinatePair(lat, lng)) {
+                  const cityName = row.address?.city ?? row.address?.town ?? null;
+                  fetchedExt.push({
+                    id: `osm-${row.place_id ?? `${lat}-${lng}`}`,
+                    label: String(row.display_name ?? q).split(',').slice(0, 3).join(', '),
+                    subtitle: 'OpenStreetMap place / landmark',
+                    kind: 'geocoded',
+                    countryCode,
+                    regionCode: null,
+                    citySlug: resolveCitySlugByName(cityName),
+                    cityName,
+                    neighbourhood: row.address?.suburb ?? row.address?.neighbourhood ?? null,
+                    streetName: row.address?.road ?? null,
+                    latitude: lat,
+                    longitude: lng,
+                    bounds: parseNominatimBbox(row.boundingbox) ?? computeBoundingBoxFromCenter(lat, lng, 1.5),
+                    source: 'external_geocoder',
+                  });
+                }
+              }
+            }
+          }
+          if (fetchedExt.length > 0) {
+            geocodeCache.set(cacheKey, {
+              expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
+              payload: { items: fetchedExt },
+            });
+            for (const item of fetchedExt) addSuggestion(item);
+          }
+        } catch {
+          // Honest fallback: return local DB + reference suggestions only
+        }
       }
     }
 
     res.json({
       query: q,
-      suggestions: suggestions.slice(0, 12),
+      parsed: {
+        citySlug: parsedQuery.citySlug ?? null,
+        cityName: parsedQuery.cityName ?? null,
+        neighbourhood: parsedQuery.neighbourhood ?? null,
+        bounds: parsedQuery.bounds ?? null,
+        matchedKind: parsedQuery.matchedKind ?? null,
+      },
+      suggestions: suggestions.slice(0, 14),
+    });
+  });
+
+  // ============================================================================
+  // 2B. PROGRESSIVE QUARTER DIRECTORY (COUNTRY -> CITY -> QUARTER)
+  // ============================================================================
+  router.get('/geo/quarters', async (req, res) => {
+    const citySlugFilter =
+      typeof req.query.citySlug === 'string' ? req.query.citySlug.trim().toLowerCase() : '';
+
+    const byCity = new Map<
+      string,
+      {
+        citySlug: string;
+        cityName: string;
+        regionCode: string;
+        center: { lat: number; lng: number };
+        bounds: MapBoundingBox;
+        quarters: Array<{
+          name: string;
+          slug: string;
+          division: string | null;
+          subdivision: string | null;
+          latitude: number;
+          longitude: number;
+          bounds: MapBoundingBox;
+        }>;
+      }
+    >();
+
+    for (const [slug, info] of Object.entries(CAMEROON_CITY_CENTROIDS)) {
+      if (citySlugFilter && slug !== citySlugFilter) continue;
+      byCity.set(slug, {
+        citySlug: slug,
+        cityName: info.nameEn,
+        regionCode: info.regionCode,
+        center: { lat: info.lat, lng: info.lng },
+        bounds: computeBoundingBoxFromCenter(info.lat, info.lng, 11),
+        quarters: [],
+      });
+    }
+
+    const pushQuarter = (
+      citySlug: string,
+      qItem: {
+        name: string;
+        slug: string;
+        division: string | null;
+        subdivision: string | null;
+        latitude: number;
+        longitude: number;
+        bounds: MapBoundingBox;
+      },
+    ) => {
+      const city = byCity.get(citySlug);
+      if (!city) return;
+      if (city.quarters.some((existing) => normalizeGeoText(existing.name) === normalizeGeoText(qItem.name))) {
+        return;
+      }
+      city.quarters.push(qItem);
+    };
+
+    const serviceClient = createServiceClient();
+    if (serviceClient) {
+      try {
+        const { data: dbLocs } = await serviceClient
+          .from('property_locations')
+          .select(
+            'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug)',
+          )
+          .eq('is_active', true)
+          .order('neighbourhood_name');
+
+        for (const loc of dbLocs ?? []) {
+          const cityRel = loc.cities as { slug?: string } | null;
+          const slug = cityRel?.slug;
+          if (!slug || (citySlugFilter && slug !== citySlugFilter)) continue;
+          const centroid = CAMEROON_CITY_CENTROIDS[slug];
+          const lat = loc.latitude != null ? Number(loc.latitude) : centroid?.lat;
+          const lng = loc.longitude != null ? Number(loc.longitude) : centroid?.lng;
+          if (!isValidCoordinatePair(lat, lng)) continue;
+          const bounds: MapBoundingBox =
+            loc.bounds_north != null &&
+            loc.bounds_south != null &&
+            loc.bounds_east != null &&
+            loc.bounds_west != null
+              ? {
+                  north: Number(loc.bounds_north),
+                  south: Number(loc.bounds_south),
+                  east: Number(loc.bounds_east),
+                  west: Number(loc.bounds_west),
+                }
+              : computeBoundingBoxFromCenter(lat, lng, 1.8);
+          pushQuarter(slug, {
+            name: String(loc.neighbourhood_name),
+            slug: String(loc.slug),
+            division: loc.division ? String(loc.division) : null,
+            subdivision: loc.municipality ? String(loc.municipality) : null,
+            latitude: lat,
+            longitude: lng,
+            bounds,
+          });
+        }
+      } catch {
+        // Continue with reference quarters cleanly
+      }
+    }
+
+    for (const hood of CAMEROON_NEIGHBOURHOOD_CENTROIDS) {
+      if (citySlugFilter && hood.citySlug !== citySlugFilter) continue;
+      pushQuarter(hood.citySlug, {
+        name: hood.name,
+        slug: hood.slug,
+        division: hood.division ?? null,
+        subdivision: hood.subdivision ?? null,
+        latitude: hood.lat,
+        longitude: hood.lng,
+        bounds: getNeighbourhoodBounds(hood),
+      });
+    }
+
+    res.json({
+      country: { code: 'CM', name: 'Cameroon', bounds: CAMEROON_COUNTRY_BOUNDS },
+      cities: Array.from(byCity.values()),
+    });
+  });
+
+  // ============================================================================
+  // 2C. SERVER-SIDE STRUCTURED FORWARD GEOCODING (WITH HONEST FALLBACK)
+  // ============================================================================
+  router.get('/geo/geocode', async (req, res) => {
+    const parsed = geocodeQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid geocode query.' });
+      return;
+    }
+
+    const input = parsed.data;
+    const parts = [
+      input.street,
+      input.address,
+      input.neighbourhood,
+      input.subdivision,
+      input.division,
+      input.city,
+      input.region,
+      input.country,
+    ]
+      .map((s) => (s ?? '').trim())
+      .filter(Boolean);
+
+    if (parts.length === 0) {
+      res.status(400).json({ error: 'Provide at least a city, quarter, or address to geocode.' });
+      return;
+    }
+
+    const fullQuery = parts.join(', ');
+    const cacheKey = `fwd:${input.countryCode.toUpperCase()}:${normalizeGeoText(fullQuery)}`;
+    const cached = geocodeCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.json({ ...cached.payload, cached: true });
+      return;
+    }
+
+    // 1. Try external open-source/configured geocoder for exact street-level placement
+    if (process.env.DISABLE_EXTERNAL_GEOCODER !== '1' && checkGeocodeRateLimit(req)) {
+      try {
+        const provider = (process.env.GEOCODER_PROVIDER || 'nominatim').toLowerCase();
+        if (provider === 'mapbox' && process.env.MAPBOX_ACCESS_TOKEN) {
+          const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(fullQuery)}.json?country=${encodeURIComponent(input.countryCode)}&limit=1&access_token=${encodeURIComponent(process.env.MAPBOX_ACCESS_TOKEN)}`;
+          const resp = await fetch(url, { signal: AbortSignal.timeout(3500) });
+          if (resp.ok) {
+            const payload = (await resp.json()) as {
+              features?: Array<{ place_name?: string; center?: [number, number] }>;
+            };
+            const first = payload.features?.[0];
+            if (first?.center && first.center.length === 2) {
+              const lat = Number(first.center[1]);
+              const lng = Number(first.center[0]);
+              if (isValidCoordinatePair(lat, lng)) {
+                const body = {
+                  found: true,
+                  precision: input.street || input.address ? 'exact_address' : 'quarter',
+                  source: 'mapbox',
+                  latitude: Math.round(lat * 1_000_000) / 1_000_000,
+                  longitude: Math.round(lng * 1_000_000) / 1_000_000,
+                  displayName: String(first.place_name ?? fullQuery),
+                  bounds: computeBoundingBoxFromCenter(lat, lng, 0.8),
+                };
+                geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+                res.json(body);
+                return;
+              }
+            }
+          }
+        } else {
+          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&q=${encodeURIComponent(fullQuery)}&countrycodes=${encodeURIComponent(input.countryCode.toLowerCase())}&limit=1`;
+          const resp = await fetch(nominatimUrl, {
+            headers: {
+              'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RENTCAM-Marketplace/1.0',
+              Accept: 'application/json',
+            },
+            signal: AbortSignal.timeout(3500),
+          });
+          if (resp.ok) {
+            const rows = (await resp.json()) as Array<{
+              display_name?: string;
+              lat?: string;
+              lon?: string;
+              boundingbox?: string[];
+              address?: { road?: string; suburb?: string; neighbourhood?: string };
+            }>;
+            const first = rows[0];
+            if (first) {
+              const lat = Number(first.lat);
+              const lng = Number(first.lon);
+              if (isValidCoordinatePair(lat, lng)) {
+                const precision = first.address?.road
+                  ? 'exact_address'
+                  : first.address?.suburb || first.address?.neighbourhood
+                    ? 'quarter'
+                    : 'city';
+                const body = {
+                  found: true,
+                  precision,
+                  source: 'nominatim',
+                  latitude: Math.round(lat * 1_000_000) / 1_000_000,
+                  longitude: Math.round(lng * 1_000_000) / 1_000_000,
+                  displayName: String(first.display_name ?? fullQuery),
+                  bounds: parseNominatimBbox(first.boundingbox) ?? computeBoundingBoxFromCenter(lat, lng, 1.2),
+                };
+                geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+                res.json(body);
+                return;
+              }
+            }
+          }
+        }
+      } catch {
+        // Fall through cleanly to verified quarter/city reference fallback
+      }
+    }
+
+    // 2. Honest built-in quarter centroid fallback (never claims exact street accuracy!)
+    const resolvedCitySlug = input.citySlug || resolveCitySlugByName(input.city);
+    if (input.neighbourhood) {
+      const quarterArea = getQuarterSearchArea(input.neighbourhood, resolvedCitySlug);
+      if (quarterArea) {
+        const body = {
+          found: true,
+          precision: 'quarter',
+          source: 'reference',
+          latitude: quarterArea.lat,
+          longitude: quarterArea.lng,
+          displayName: `${quarterArea.ref.name}, ${quarterArea.ref.cityNameEn}, Cameroon`,
+          bounds: quarterArea.bounds,
+          message:
+            'Matched quarter centre — drag the pin on the map to position the property accurately.',
+        };
+        geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+        res.json(body);
+        return;
+      }
+    }
+
+    // 3. Honest built-in city centroid fallback
+    if (resolvedCitySlug && CAMEROON_CITY_CENTROIDS[resolvedCitySlug]) {
+      const c = CAMEROON_CITY_CENTROIDS[resolvedCitySlug];
+      const body = {
+        found: true,
+        precision: 'city',
+        source: 'reference',
+        latitude: c.lat,
+        longitude: c.lng,
+        displayName: `${c.nameEn}, Cameroon`,
+        bounds: computeBoundingBoxFromCenter(c.lat, c.lng, 8),
+        message:
+          'Exact address could not be geocoded; centered on the city. Please position the marker manually.',
+      };
+      geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+      res.json(body);
+      return;
+    }
+
+    res.json({
+      found: false,
+      precision: 'not_found',
+      source: 'unavailable',
+      latitude: null,
+      longitude: null,
+      displayName: null,
+      bounds: null,
+      message: 'Address could not be located automatically. Please position the marker manually on the map.',
+    });
+  });
+
+  // ============================================================================
+  // 2D. REVERSE GEOCODING (MAP PIN -> QUARTER / CITY / STREET HINT)
+  // ============================================================================
+  router.get('/geo/reverse', async (req, res) => {
+    const parsed = reverseGeocodeQuerySchema.safeParse(req.query);
+    if (!parsed.success || !isValidCoordinatePair(parsed.data.lat, parsed.data.lng)) {
+      res.status(400).json({ error: 'Valid latitude and longitude coordinates are required.' });
+      return;
+    }
+
+    const { lat, lng } = parsed.data;
+    const cacheKey = `rev:${lat.toFixed(4)}:${lng.toFixed(4)}`;
+    const cached = geocodeCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.json({ ...cached.payload, cached: true });
+      return;
+    }
+
+    if (process.env.DISABLE_EXTERNAL_GEOCODER !== '1' && checkGeocodeRateLimit(req)) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}&addressdetails=1`;
+        const resp = await fetch(url, {
+          headers: {
+            'User-Agent': process.env.NOMINATIM_USER_AGENT || 'RENTCAM-Marketplace/1.0',
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(3500),
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            display_name?: string;
+            address?: {
+              road?: string;
+              suburb?: string;
+              neighbourhood?: string;
+              quarter?: string;
+              city?: string;
+              town?: string;
+              county?: string;
+              state?: string;
+              country_code?: string;
+            };
+          };
+          const addr = data.address ?? {};
+          const cityName = addr.city ?? addr.town ?? null;
+          const body = {
+            found: true,
+            source: 'nominatim',
+            displayName: data.display_name ?? null,
+            countryCode: (addr.country_code ?? 'cm').toUpperCase(),
+            cityName,
+            citySlug: resolveCitySlugByName(cityName),
+            division: addr.county ?? null,
+            neighbourhood: addr.neighbourhood ?? addr.suburb ?? addr.quarter ?? null,
+            streetName: addr.road ?? null,
+          };
+          geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+          res.json(body);
+          return;
+        }
+      } catch {
+        // Fallback to nearest known quarter reference
+      }
+    }
+
+    // Nearest reference quarter within 6km (never invents street addresses!)
+    let nearestHood: (typeof CAMEROON_NEIGHBOURHOOD_CENTROIDS)[number] | null = null;
+    let bestDist = Infinity;
+    for (const hood of CAMEROON_NEIGHBOURHOOD_CENTROIDS) {
+      const dist = calculateHaversineDistanceKm(lat, lng, hood.lat, hood.lng);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearestHood = hood;
+      }
+    }
+    if (nearestHood && bestDist <= 6) {
+      const body = {
+        found: true,
+        source: 'reference',
+        displayName: `${nearestHood.name}, ${nearestHood.cityNameEn}, Cameroon`,
+        countryCode: 'CM',
+        cityName: nearestHood.cityNameEn,
+        citySlug: nearestHood.citySlug,
+        division: nearestHood.division ?? null,
+        subdivision: nearestHood.subdivision ?? null,
+        neighbourhood: nearestHood.name,
+        streetName: null,
+        distanceFromQuarterCenterKm: bestDist,
+      };
+      geocodeCache.set(cacheKey, { expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS, payload: body });
+      res.json(body);
+      return;
+    }
+
+    res.json({
+      found: false,
+      source: 'unavailable',
+      displayName: null,
+      streetName: null,
+      neighbourhood: null,
+      citySlug: null,
     });
   });
 
@@ -662,6 +1287,14 @@ export function createPhase6GeoRouter({
         const { data: cityRow } = await serviceClient.from('cities').select('id').eq('slug', filters.citySlug).maybeSingle();
         if (cityRow) query = query.eq('city_id', cityRow.id);
       }
+      if (filters.division) {
+        const cleanDiv = filters.division.replace(/[%_]/g, '');
+        query = query.ilike('division', `%${cleanDiv}%`);
+      }
+      if (filters.subdivision) {
+        const cleanSub = filters.subdivision.replace(/[%_]/g, '');
+        query = query.ilike('subdivision', `%${cleanSub}%`);
+      }
       if (filters.neighbourhood) {
         const cleanN = filters.neighbourhood.replace(/[%_]/g, '');
         query = query.ilike('neighbourhood', `%${cleanN}%`);
@@ -693,6 +1326,9 @@ export function createPhase6GeoRouter({
 
       if (filters.amenities && filters.amenities.length > 0) {
         sanitized = sanitized.filter((p) => filters.amenities!.every((a) => p.amenities.includes(a)));
+      }
+      if (filters.verifiedOnly === true) {
+        sanitized = sanitized.filter((p) => isVerifiedListingOrAdvertiser(p));
       }
 
       const missingCoordinatesCount = sanitized.filter(
@@ -928,7 +1564,16 @@ export function createPhase6GeoRouter({
       return;
     }
 
-    const mappedListings = (propsRes.data ?? []).map((row) => {
+    const citySlugFilter =
+      typeof req.query.citySlug === 'string' ? req.query.citySlug.trim().toLowerCase() : '';
+    const quarterFilter =
+      typeof req.query.quarter === 'string' ? normalizeGeoText(req.query.quarter) : '';
+    const coordStatusFilter =
+      typeof req.query.coordinateStatus === 'string' ? req.query.coordinateStatus.trim().toLowerCase() : '';
+    const listingStatusFilter =
+      typeof req.query.listingStatus === 'string' ? req.query.listingStatus.trim().toLowerCase() : '';
+
+    const allMapped = (propsRes.data ?? []).map((row) => {
       const listing = mapSupabasePropertyRow(row as Record<string, unknown>);
       const auditFinding = detectSuspiciousCoordinates(listing);
       return {
@@ -937,21 +1582,46 @@ export function createPhase6GeoRouter({
       };
     });
 
+    const mappedListings = allMapped.filter((item) => {
+      if (citySlugFilter && item.citySlug !== citySlugFilter) return false;
+      if (quarterFilter && !normalizeGeoText(item.neighbourhood).includes(quarterFilter)) return false;
+      if (coordStatusFilter) {
+        if (coordStatusFilter === 'mismatch') {
+          if (
+            item.auditFinding?.issueCode !== 'city_mismatch' &&
+            item.auditFinding?.issueCode !== 'outside_country_bounds'
+          ) {
+            return false;
+          }
+        } else if (coordStatusFilter === 'missing') {
+          if (item.coordinateStatus !== 'missing' && item.latitude !== null) return false;
+        } else if (item.coordinateStatus !== coordStatusFilter) {
+          return false;
+        }
+      }
+      if (listingStatusFilter && item.moderationStatus !== listingStatusFilter) return false;
+      return true;
+    });
+
+    const duplicateCoordinateClusters = detectDuplicateCoordinatePairs(allMapped);
+
     const summary = {
-      total: mappedListings.length,
-      verified: mappedListings.filter((p) => p.coordinateStatus === 'verified').length,
-      unverified: mappedListings.filter((p) => p.coordinateStatus === 'unverified').length,
-      missing: mappedListings.filter((p) => p.coordinateStatus === 'missing' || p.latitude === null).length,
-      invalid: mappedListings.filter((p) => p.coordinateStatus === 'invalid' || p.auditFinding?.issueCode === 'invalid_coordinates').length,
-      flagged: mappedListings.filter((p) => p.coordinateStatus === 'flagged').length,
-      mismatch: mappedListings.filter(
+      total: allMapped.length,
+      verified: allMapped.filter((p) => p.coordinateStatus === 'verified').length,
+      unverified: allMapped.filter((p) => p.coordinateStatus === 'unverified').length,
+      missing: allMapped.filter((p) => p.coordinateStatus === 'missing' || p.latitude === null).length,
+      invalid: allMapped.filter((p) => p.coordinateStatus === 'invalid' || p.auditFinding?.issueCode === 'invalid_coordinates').length,
+      flagged: allMapped.filter((p) => p.coordinateStatus === 'flagged').length,
+      mismatch: allMapped.filter(
         (p) => p.auditFinding?.issueCode === 'city_mismatch' || p.auditFinding?.issueCode === 'outside_country_bounds',
       ).length,
+      duplicates: duplicateCoordinateClusters.reduce((s, g) => s + g.listings.length, 0),
     };
 
     res.json({
       summary,
       listings: mappedListings,
+      duplicateCoordinateClusters,
       reports: reportsRes.data ?? [],
       auditEvents: eventsRes.error ? [] : eventsRes.data ?? [],
       countries: countriesRes.data && countriesRes.data.length > 0 ? countriesRes.data : SUPPORTED_COUNTRIES,
@@ -1008,7 +1678,10 @@ export function createPhase6GeoRouter({
       coordinate_source: 'admin_verified',
     };
 
+    if (input.division !== undefined) updateFields.division = input.division || null;
+    if (input.subdivision !== undefined) updateFields.subdivision = input.subdivision || null;
     if (input.neighbourhood !== undefined) updateFields.neighbourhood = input.neighbourhood || null;
+    if (input.streetName !== undefined) updateFields.street_name = input.streetName || null;
     if (input.streetOrLandmark !== undefined) updateFields.street_or_landmark = input.streetOrLandmark || null;
 
     if (input.coordinateStatus === 'verified') {

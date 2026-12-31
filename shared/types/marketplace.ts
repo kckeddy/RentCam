@@ -80,11 +80,17 @@ export interface GeocodeSuggestion {
   subtitle: string;
   kind: 'country' | 'region' | 'city' | 'neighbourhood' | 'landmark' | 'geocoded';
   countryCode: string;
+  countryName?: string | null;
   regionCode?: string | null;
   citySlug?: string | null;
+  cityName?: string | null;
+  division?: string | null;
+  subdivision?: string | null;
   neighbourhood?: string | null;
+  streetName?: string | null;
   latitude: number | null;
   longitude: number | null;
+  bounds?: MapBoundingBox | null;
   source: 'database' | 'reference' | 'geocoder' | 'external_geocoder';
 }
 
@@ -274,9 +280,12 @@ export interface PropertyListing {
   rentalPeriod: RentalPeriod | null;
   countryCode: string;
   regionCode: string;
+  division?: string | null;
+  subdivision?: string | null;
   citySlug: string;
   cityName: string;
   neighbourhood: string | null;
+  streetName?: string | null;
   address: string | null;
   streetOrLandmark?: string | null;
   latitude: number | null;
@@ -339,6 +348,8 @@ export interface PropertySearchFilters {
   propertyType?: string;
   listingType?: ListingIntent;
   regionCode?: string;
+  division?: string;
+  subdivision?: string;
   citySlug?: string;
   neighbourhood?: string;
   minPrice?: number;
@@ -353,6 +364,7 @@ export interface PropertySearchFilters {
   propertyCondition?: PropertyCondition;
   readyForOccupation?: boolean;
   titleDeedOnly?: boolean;
+  verifiedOnly?: boolean;
   sellerType?: 'owner' | 'agency';
   commercialTransactionMode?: 'rent' | 'sale';
   amenities?: string[];
@@ -449,8 +461,11 @@ export interface ListingWizardPayload {
   guesthouseRoomsCount: number | null;
   countryCode: string;
   regionCode: string;
+  division?: string;
+  subdivision?: string;
   citySlug: string;
   neighbourhood: string;
+  streetName?: string;
   address: string;
   streetOrLandmark?: string;
   latitude: number | null;

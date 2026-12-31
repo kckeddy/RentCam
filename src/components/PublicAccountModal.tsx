@@ -27,6 +27,8 @@ import {
   validateRegisterFields,
   validateSignInFields,
 } from '../../shared/validation/cameroon';
+import { RentcamBrand, RovanSignature } from './brand/RentcamBrand';
+import { RentcamButtonSpinner } from './brand/RentcamLoader';
 
 type AuthView = 'login' | 'register' | 'verify' | 'forgot';
 
@@ -415,18 +417,20 @@ export function PublicAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px] rentcam-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label={session ? t.profileSetup.profileTitle : t.auth.loginTitle}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4 border-b border-[#EFECE6] pb-4">
-          <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0F3D2E]">
-              RENTCAM · {language === 'fr' ? 'Espace Membre' : 'Member Account'}
-            </p>
-            <h2 className="mt-1 font-display text-xl font-bold text-[#141A17]">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 shadow-xl rentcam-modal-in">
+        <div className="flex items-start justify-between gap-4 border-b border-[#EFEFEA] pb-4">
+          <div className="space-y-2.5">
+            <RentcamBrand
+              variant="full"
+              size="sm"
+              subtitle={language === 'fr' ? 'Espace Membre' : 'Member Account'}
+            />
+            <h2 className="font-display text-xl font-bold text-[#141A17]">
               {session
                 ? t.profileSetup.profileTitle
                 : authView === 'register'
@@ -442,14 +446,14 @@ export function PublicAccountModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg border border-[#E2DFD7] p-1.5 text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]"
+            className="rounded-lg border border-[#E2E4DF] p-1.5 text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {!supabaseState.checking && !supabaseState.configured && (
-          <div className="mt-4 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs text-[#4F5B54]">
+          <div className="mt-4 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3.5 text-xs text-[#4B5750]">
             Configure <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
             <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to enable account sign-in.
           </div>
@@ -457,12 +461,12 @@ export function PublicAccountModal({
 
         {!session ? (
           <div className="mt-4 space-y-4">
-            <div className="flex gap-1 rounded-lg bg-[#EFECE6] p-1">
+            <div className="flex gap-1 rounded-lg bg-[#EFEFEA] p-1">
               <button
                 type="button"
                 onClick={() => switchAuthView('login')}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  authView === 'login' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4F5B54]'
+                  authView === 'login' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4B5750]'
                 }`}
               >
                 {t.auth.signInCta}
@@ -471,7 +475,7 @@ export function PublicAccountModal({
                 type="button"
                 onClick={() => switchAuthView('register')}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  authView === 'register' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4F5B54]'
+                  authView === 'register' ? 'bg-white text-[#141A17] shadow-xs' : 'text-[#4B5750]'
                 }`}
               >
                 {t.auth.registerCta}
@@ -480,7 +484,7 @@ export function PublicAccountModal({
 
             {authView === 'login' && (
               <form onSubmit={handleLogin} noValidate className="space-y-3.5">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
@@ -494,10 +498,10 @@ export function PublicAccountModal({
                     }}
                     onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
                     placeholder="name@example.cm"
-                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                       showLoginEmailError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   {showLoginEmailError && (
@@ -507,7 +511,7 @@ export function PublicAccountModal({
                   )}
                 </label>
 
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.auth.passwordLabel}
                   <input
                     type="password"
@@ -520,10 +524,10 @@ export function PublicAccountModal({
                       setAuthError(null);
                     }}
                     onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
-                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                       showLoginPasswordError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   {showLoginPasswordError && (
@@ -538,22 +542,23 @@ export function PublicAccountModal({
                     {authError}
                   </p>
                 )}
-                {authFeedback && <p className="text-xs font-medium text-[#0F3D2E]">{authFeedback}</p>}
+                {authFeedback && <p className="text-xs font-medium text-[#14532D]">{authFeedback}</p>}
 
                 <button
                   type="submit"
                   data-testid="public-sign-in-submit"
                   disabled={submitting || !signInValidation.isValid}
-                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
                 >
-                  {submitting ? '...' : t.auth.signInCta}
+                  {submitting && <RentcamButtonSpinner size="sm" tone="light" />}
+                  <span>{submitting ? (language === 'fr' ? 'Connexion…' : 'Signing in…') : t.auth.signInCta}</span>
                 </button>
 
                 <div className="flex items-center justify-between pt-1 text-xs">
                   <button
                     type="button"
                     onClick={() => switchAuthView('forgot')}
-                    className="font-medium text-[#0F3D2E] hover:underline"
+                    className="font-medium text-[#14532D] hover:underline"
                   >
                     {t.auth.forgotLink}
                   </button>
@@ -567,7 +572,7 @@ export function PublicAccountModal({
 
             {authView === 'register' && (
               <form onSubmit={handleRegister} noValidate className="space-y-3.5">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.auth.fullNameLabel}
                   <input
                     type="text"
@@ -581,10 +586,10 @@ export function PublicAccountModal({
                     }}
                     onBlur={() => setRegisterTouched((prev) => ({ ...prev, fullName: true }))}
                     placeholder="Jean Mbarga"
-                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                       showRegFullNameError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   {showRegFullNameError && (
@@ -594,7 +599,7 @@ export function PublicAccountModal({
                   )}
                 </label>
 
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
@@ -608,10 +613,10 @@ export function PublicAccountModal({
                     }}
                     onBlur={() => setRegisterTouched((prev) => ({ ...prev, email: true }))}
                     placeholder="jean@example.cm"
-                    className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                    className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                       showRegEmailError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   {showRegEmailError && (
@@ -622,7 +627,7 @@ export function PublicAccountModal({
                 </label>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     {t.auth.passwordLabel}
                     <input
                       type="password"
@@ -635,10 +640,10 @@ export function PublicAccountModal({
                         setAuthError(null);
                       }}
                       onBlur={() => setRegisterTouched((prev) => ({ ...prev, password: true }))}
-                      className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                         showRegPasswordError
                           ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                          : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                          : 'border-[#E2E4DF] focus:border-[#14532D]'
                       }`}
                     />
                     {showRegPasswordError && (
@@ -648,7 +653,7 @@ export function PublicAccountModal({
                     )}
                   </label>
 
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     {t.auth.confirmPasswordLabel}
                     <input
                       type="password"
@@ -663,10 +668,10 @@ export function PublicAccountModal({
                       onBlur={() =>
                         setRegisterTouched((prev) => ({ ...prev, confirmPassword: true }))
                       }
-                      className={`mt-1 w-full rounded-lg border bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
+                      className={`mt-1 w-full rounded-lg border bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:outline-none ${
                         showRegConfirmError
                           ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                          : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                          : 'border-[#E2E4DF] focus:border-[#14532D]'
                       }`}
                     />
                     {showRegConfirmError && (
@@ -677,7 +682,7 @@ export function PublicAccountModal({
                   </label>
                 </div>
 
-                <div className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] px-3 py-2 text-[11px] text-[#4F5B54]">
+                <div className="rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] px-3 py-2 text-[11px] text-[#4B5750]">
                   <p className="font-medium text-[#141A17]">
                     {language === 'fr' ? 'Exigences du mot de passe :' : 'Password requirements:'}
                   </p>
@@ -685,7 +690,7 @@ export function PublicAccountModal({
                     <span
                       className={
                         registerValidation.passwordChecks.minLength
-                          ? 'font-medium text-[#0F3D2E]'
+                          ? 'font-medium text-[#14532D]'
                           : 'text-[#78837C]'
                       }
                     >
@@ -695,7 +700,7 @@ export function PublicAccountModal({
                     <span
                       className={
                         registerValidation.passwordChecks.hasUppercase
-                          ? 'font-medium text-[#0F3D2E]'
+                          ? 'font-medium text-[#14532D]'
                           : 'text-[#78837C]'
                       }
                     >
@@ -705,7 +710,7 @@ export function PublicAccountModal({
                     <span
                       className={
                         registerValidation.passwordChecks.hasNumber
-                          ? 'font-medium text-[#0F3D2E]'
+                          ? 'font-medium text-[#14532D]'
                           : 'text-[#78837C]'
                       }
                     >
@@ -725,16 +730,17 @@ export function PublicAccountModal({
                   type="submit"
                   data-testid="public-create-account-submit"
                   disabled={submitting || !registerValidation.isValid}
-                  className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
                 >
-                  {submitting ? '...' : t.auth.registerCta}
+                  {submitting && <RentcamButtonSpinner size="sm" tone="light" />}
+                  <span>{submitting ? (language === 'fr' ? 'Création…' : 'Creating account…') : t.auth.registerCta}</span>
                 </button>
               </form>
             )}
 
             {authView === 'verify' && (
-              <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs text-[#4F5B54]">
-                <div className="flex items-center gap-2 font-semibold text-[#0F3D2E]">
+              <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs text-[#4B5750]">
+                <div className="flex items-center gap-2 font-semibold text-[#14532D]">
                   <CheckCircle2 className="h-4 w-4" />
                   <span>{t.auth.verifyTitle}</span>
                 </div>
@@ -742,7 +748,7 @@ export function PublicAccountModal({
                 <button
                   type="button"
                   onClick={() => switchAuthView('login')}
-                  className="rounded-lg bg-[#0F3D2E] px-3.5 py-2 font-semibold text-white"
+                  className="rounded-lg bg-[#14532D] px-3.5 py-2 font-semibold text-white"
                 >
                   {t.auth.signInCta}
                 </button>
@@ -751,8 +757,8 @@ export function PublicAccountModal({
 
             {authView === 'forgot' && (
               <form onSubmit={handleForgotPassword} noValidate className="space-y-3.5">
-                <p className="text-xs text-[#4F5B54]">{t.auth.forgotSubtitle}</p>
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">{t.auth.forgotSubtitle}</p>
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.auth.emailLabel}
                   <input
                     type="email"
@@ -768,7 +774,7 @@ export function PublicAccountModal({
                       setAuthError(null);
                     }}
                     onBlur={() => setForgotTouched(true)}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                   />
                   {forgotValidation.error && (forgotTouched || forgotEmail.trim().length > 0) && (
                     <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
@@ -781,19 +787,20 @@ export function PublicAccountModal({
                     {authError}
                   </p>
                 )}
-                {authFeedback && <p className="text-xs font-medium text-[#0F3D2E]">{authFeedback}</p>}
+                {authFeedback && <p className="text-xs font-medium text-[#14532D]">{authFeedback}</p>}
                 <div className="flex gap-2">
                   <button
                     type="submit"
                     disabled={submitting || !forgotValidation.isValid}
-                    className="flex-1 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
                   >
-                    {submitting ? '...' : t.auth.sendResetCta}
+                    {submitting && <RentcamButtonSpinner size="xs" tone="light" />}
+                    <span>{submitting ? (language === 'fr' ? 'Envoi…' : 'Sending…') : t.auth.sendResetCta}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => switchAuthView('login')}
-                    className="rounded-lg border border-[#E2DFD7] px-4 py-2 text-xs font-semibold text-[#4F5B54]"
+                    className="rounded-lg border border-[#E2E4DF] px-4 py-2 text-xs font-semibold text-[#4B5750]"
                   >
                     {t.auth.signInCta}
                   </button>
@@ -803,18 +810,18 @@ export function PublicAccountModal({
           </div>
         ) : (
           <div className="mt-4 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3.5">
               <div>
                 <p className="font-mono text-xs font-semibold text-[#141A17]">{session.user.email}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#4F5B54]">
-                  <span className="inline-flex items-center gap-1 font-medium text-[#0F3D2E]">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#4B5750]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#14532D]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {profile?.verificationStatus ?? 'unverified'}
                   </span>
                   {publicRoles.map((role) => (
                     <span
                       key={role}
-                      className="rounded border border-[#E2DFD7] bg-white px-2 py-0.5 font-mono text-[10px] text-[#141A17]"
+                      className="rounded border border-[#E2E4DF] bg-white px-2 py-0.5 font-mono text-[10px] text-[#141A17]"
                     >
                       {role}
                     </span>
@@ -829,21 +836,21 @@ export function PublicAccountModal({
                   await onSessionRefresh();
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17] hover:bg-[#EFECE6]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17] hover:bg-[#EFEFEA]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{t.auth.logout}</span>
               </button>
             </div>
 
-            <div className="flex gap-2 border-b border-[#EFECE6] pb-3">
+            <div className="flex gap-2 border-b border-[#EFEFEA] pb-3">
               <button
                 type="button"
                 onClick={() => setAccountSection('profile')}
                 className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   accountSection === 'profile'
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F7F6F2] text-[#4F5B54]'
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F7F7F5] text-[#4B5750]'
                 }`}
               >
                 {t.nav.items.myProfile}
@@ -853,8 +860,8 @@ export function PublicAccountModal({
                 onClick={() => setAccountSection('settings')}
                 className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   accountSection === 'settings'
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F7F6F2] text-[#4F5B54]'
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F7F7F5] text-[#4B5750]'
                 }`}
               >
                 {t.nav.items.settings}
@@ -864,7 +871,7 @@ export function PublicAccountModal({
             {accountSection === 'settings' && (
               <div>
                 <p className="text-xs font-semibold text-[#141A17]">{t.profileSetup.accountTypeTitle}</p>
-                <p className="mt-0.5 text-[11px] text-[#4F5B54]">{t.profileSetup.accountTypeSubtitle}</p>
+                <p className="mt-0.5 text-[11px] text-[#4B5750]">{t.profileSetup.accountTypeSubtitle}</p>
                 <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {SELF_SERVICE_CATEGORIES.map((cat) => {
                     const meta = ACCOUNT_CATEGORY_METADATA[cat];
@@ -877,17 +884,17 @@ export function PublicAccountModal({
                         onClick={() => handleAdoptCategory(cat)}
                         className={`rounded-lg border p-2.5 text-left transition-colors ${
                           active
-                            ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                            : 'border-[#E2DFD7] bg-white hover:border-[#0F3D2E]/50'
+                            ? 'border-[#14532D] bg-[#ECF5EF]'
+                            : 'border-[#E2E4DF] bg-white hover:border-[#14532D]/50'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[#141A17]">
                             {language === 'fr' ? meta.titleFr : meta.titleEn}
                           </span>
-                          {active && <UserCheck className="h-3.5 w-3.5 text-[#0F3D2E]" />}
+                          {active && <UserCheck className="h-3.5 w-3.5 text-[#14532D]" />}
                         </div>
-                        <p className="mt-1 line-clamp-2 text-[11px] text-[#4F5B54]">
+                        <p className="mt-1 line-clamp-2 text-[11px] text-[#4B5750]">
                           {language === 'fr' ? meta.descriptionFr : meta.descriptionEn}
                         </p>
                       </button>
@@ -897,19 +904,19 @@ export function PublicAccountModal({
               </div>
             )}
 
-            <form onSubmit={handleSaveProfile} className="space-y-3 border-t border-[#EFECE6] pt-4">
-              <label className="block text-xs font-medium text-[#4F5B54]">
+            <form onSubmit={handleSaveProfile} className="space-y-3 border-t border-[#EFEFEA] pt-4">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 {t.auth.fullNameLabel}
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                 />
               </label>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 {t.profileSetup.phoneLabel}
                 <input
                   type="tel"
@@ -917,17 +924,17 @@ export function PublicAccountModal({
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   placeholder="+237 677 00 00 00"
-                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                 />
                 {detectedMomo && (
-                  <span className="mt-1 block font-mono text-[11px] text-[#0F3D2E]">
+                  <span className="mt-1 block font-mono text-[11px] text-[#14532D]">
                     Mobile Money Network Ready: {detectedMomo === 'mtn_momo' ? 'MTN MoMo' : 'Orange Money'}
                   </span>
                 )}
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.profileSetup.regionLabel}
                   <select
                     value={editRegion}
@@ -937,7 +944,7 @@ export function PublicAccountModal({
                       const firstCity = CAMEROON_CITIES.find((c) => c.regionCode === nextReg);
                       if (firstCity) setEditCity(firstCity.slug);
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                   >
                     {CAMEROON_REGIONS.map((r) => (
                       <option key={r.code} value={r.code}>
@@ -947,12 +954,12 @@ export function PublicAccountModal({
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   {t.profileSetup.cityLabel}
                   <select
                     value={editCity}
                     onChange={(e) => setEditCity(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                   >
                     {(regionCities.length > 0 ? regionCities : CAMEROON_CITIES).map((c) => (
                       <option key={c.slug} value={c.slug}>
@@ -963,12 +970,12 @@ export function PublicAccountModal({
                 </label>
               </div>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 {t.profileSetup.languageLabel}
                 <select
                   value={editLang}
                   onChange={(e) => setEditLang(e.target.value as SupportedLanguage)}
-                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#141A17] focus:border-[#0F3D2E] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
                 >
                   <option value="en">English</option>
                   <option value="fr">Francais</option>
@@ -976,18 +983,22 @@ export function PublicAccountModal({
               </label>
 
               {profileError && <p className="text-xs font-medium text-[#B91C1C]">{profileError}</p>}
-              {profileFeedback && <p className="text-xs font-medium text-[#0F3D2E]">{profileFeedback}</p>}
+              {profileFeedback && <p className="text-xs font-medium text-[#14532D]">{profileFeedback}</p>}
 
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50 rentcam-press"
               >
-                {savingProfile ? '...' : t.profileSetup.saveProfile}
+                {savingProfile && <RentcamButtonSpinner size="sm" tone="light" />}
+                <span>{savingProfile ? (language === 'fr' ? 'Enregistrement…' : 'Saving…') : t.profileSetup.saveProfile}</span>
               </button>
             </form>
           </div>
         )}
+        <div className="mt-6 flex justify-center border-t border-[#EFEFEA] pt-4">
+          <RovanSignature tone="light" size="xs" />
+        </div>
       </div>
     </div>
   );

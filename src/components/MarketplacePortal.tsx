@@ -26,6 +26,8 @@ import {
   Trees,
   X,
 } from 'lucide-react';
+import { RentcamBrand } from './brand/RentcamBrand';
+import { RentcamEmptyState, RentcamSkeletonGrid } from './brand/RentcamLoader';
 import {
   CAMEROON_CITIES,
   CAMEROON_REGIONS,
@@ -41,8 +43,13 @@ import {
 } from '../../shared/constants/marketplace';
 import {
   CAMEROON_CITY_CENTROIDS,
+  CAMEROON_COUNTRY_BOUNDS,
   CAMEROON_DEFAULT_CENTER,
+  CAMEROON_NEIGHBOURHOOD_CENTROIDS,
+  computeBoundingBoxFromCenter,
   formatApproxDistanceLabel,
+  getQuarterSearchArea,
+  parseLocationQuery,
   RADIUS_PRESETS_KM,
 } from '../../shared/geo/geospatial';
 import { getTranslations } from '../../shared/i18n/translations';
@@ -201,6 +208,7 @@ export function MarketplacePortal({
   const [propertyCondition, setPropertyCondition] = useState<PropertyCondition | ''>('');
   const [readyForOccupation, setReadyForOccupation] = useState(false);
   const [titleDeedOnly, setTitleDeedOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sellerType, setSellerType] = useState<'owner' | 'agency' | ''>('');
   const [commercialTransactionMode, setCommercialTransactionMode] = useState<'rent' | 'sale' | ''>('');
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
@@ -225,12 +233,16 @@ export function MarketplacePortal({
   const [customRadiusInput, setCustomRadiusInput] = useState<string>('');
   const [nearMePromptOpen, setNearMePromptOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapFitBounds, setMapFitBounds] = useState<MapBoundingBox | null>(null);
   const [mapZoom, setMapZoom] = useState<number>(12);
+  const mapZoomRef = React.useRef<number>(12);
+  mapZoomRef.current = mapZoom;
   const [pendingBounds, setPendingBounds] = useState<MapBoundingBox | null>(null);
   const [activeBounds, setActiveBounds] = useState<MapBoundingBox | null>(null);
   const [mapItems, setMapItems] = useState<PropertyListing[]>([]);
   const [mapMissingCoordsCount, setMapMissingCoordsCount] = useState<number>(0);
   const [selectedMapProperty, setSelectedMapProperty] = useState<PropertyListing | null>(null);
+  const [hoveredPropertyId, setHoveredPropertyId] = useState<string | null>(null);
   const [geoRecommendations, setGeoRecommendations] = useState<{
     guesthousesNearDestination: PropertyListing[];
     commercialBusinessHubs: PropertyListing[];
@@ -528,6 +540,7 @@ export function MarketplacePortal({
       if (propertyCondition) params.set('propertyCondition', propertyCondition);
       if (readyForOccupation) params.set('readyForOccupation', 'true');
       if (titleDeedOnly) params.set('titleDeedOnly', 'true');
+      if (verifiedOnly) params.set('verifiedOnly', 'true');
       if (sellerType) params.set('sellerType', sellerType);
       if (commercialTransactionMode) params.set('commercialTransactionMode', commercialTransactionMode);
       if (selectedAmenities.length > 0) params.set('amenities', selectedAmenities.join(','));
@@ -587,6 +600,7 @@ export function MarketplacePortal({
       sellerType,
       sort,
       titleDeedOnly,
+      verifiedOnly,
     ],
   );
 
@@ -594,7 +608,7 @@ export function MarketplacePortal({
     setLoading(true);
     const listParams = buildFilterQueryParams(true);
     const mapParams = buildFilterQueryParams(false);
-    mapParams.set('zoom', String(mapZoom));
+    mapParams.set('zoom', String(mapZoomRef.current));
 
     try {
       const [listRes, mapRes] = await Promise.all([
@@ -609,7 +623,7 @@ export function MarketplacePortal({
     } finally {
       setLoading(false);
     }
-  }, [buildFilterQueryParams, mapZoom]);
+  }, [buildFilterQueryParams]);
 
   useEffect(() => {
     loadHome();
@@ -700,25 +714,50 @@ export function MarketplacePortal({
   const handleSelectSuggestion = (s: GeocodeSuggestion) => {
     setShowSuggestions(false);
     setActiveBounds(null);
+    setPendingBounds(null);
     setPage(1);
+    if (s.kind === 'country') {
+      setFilterRegion('');
+      setFilterCity('');
+      setFilterNeighbourhood('');
+      setNearMeCoords(null);
+      setSearchInput('');
+      setDebouncedKeyword('');
+      setMapFitBounds(s.bounds ?? CAMEROON_COUNTRY_BOUNDS);
+      setView('explore');
+      return;
+    }
     if (s.regionCode) setFilterRegion(s.regionCode);
     if (s.citySlug) {
       setFilterCity(s.citySlug);
       setSelectedCitySlug(s.citySlug);
+    } else if (s.kind === 'region') {
+      setFilterCity('');
     }
     if (s.neighbourhood) {
       setFilterNeighbourhood(s.neighbourhood);
-      setSearchInput(s.neighbourhood);
+      setSearchInput(s.label);
+      setDebouncedKeyword('');
     } else {
       setFilterNeighbourhood('');
       setSearchInput(s.kind === 'geocoded' ? '' : s.label);
+      setDebouncedKeyword('');
+    }
+    if (s.bounds) {
+      setMapFitBounds(s.bounds);
+    } else if (s.neighbourhood) {
+      const qArea = getQuarterSearchArea(s.neighbourhood, s.citySlug);
+      if (qArea) setMapFitBounds(qArea.bounds);
+    } else if (s.latitude !== null && s.longitude !== null) {
+      setMapFitBounds(
+        computeBoundingBoxFromCenter(s.latitude, s.longitude, s.kind === 'region' ? 40 : s.kind === 'city' ? 10 : 1.8),
+      );
     }
     if (s.latitude !== null && s.longitude !== null) {
       setMapCenter({ lat: s.latitude, lng: s.longitude });
       setMapZoom(s.kind === 'region' ? 9 : s.kind === 'city' ? 12 : 14);
       if (s.kind === 'geocoded' || s.kind === 'neighbourhood') {
-        setNearMeCoords({ lat: s.latitude, lng: s.longitude, label: s.label });
-        setSort('nearest');
+        setNearMeCoords(null);
       }
     }
     setView('explore');
@@ -738,21 +777,30 @@ export function MarketplacePortal({
   const renderPropertyCard = (prop: PropertyListing) => {
     const cover = prop.images.find((i) => i.isCover)?.publicUrl ?? prop.images[0]?.publicUrl ?? null;
     const isSaved = savedIds.includes(prop.id);
+    const isHighlighted = selectedMapProperty?.id === prop.id || hoveredPropertyId === prop.id;
     const verified =
+      prop.propertyVerificationStatus === 'VERIFIED' ||
       prop.advertiser?.verificationStatus === 'verified' ||
       prop.advertiser?.agencyVerificationStatus === 'verified';
 
     return (
       <article
         key={prop.id}
-        className="group overflow-hidden rounded-xl border border-[#E2DFD7] bg-white transition-all duration-200 hover:border-[#0F3D2E] hover:shadow-sm"
+        data-property-id={prop.id}
+        onMouseEnter={() => setHoveredPropertyId(prop.id)}
+        onMouseLeave={() => setHoveredPropertyId((prev) => (prev === prop.id ? null : prev))}
+        className={`group overflow-hidden rounded-2xl border bg-white rentcam-card-hover transition-all ${
+          isHighlighted
+            ? 'border-[#F28C28] ring-2 ring-[#F28C28]/30'
+            : 'border-[#E2E4DF]'
+        }`}
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-[#EFECE6]">
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#EFEFEA]">
           <button
             type="button"
             onClick={() => handleOpenProperty(prop)}
             aria-label={prop.title}
-            className="block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-[#0F3D2E]"
+            className="block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-[#14532D]"
           >
             <PropertyPhoto
               src={cover}
@@ -776,10 +824,10 @@ export function MarketplacePortal({
             type="button"
             onClick={() => handleToggleSave(prop.id)}
             aria-label={isSaved ? t.marketplace.removeSaved : t.marketplace.saveProperty}
-            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#141A17] shadow-xs transition-transform hover:scale-105"
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#141A17] shadow-xs transition-transform duration-150 hover:scale-105 active:scale-95"
           >
             <Bookmark
-              className={`h-4 w-4 ${isSaved ? 'fill-[#B68D40] text-[#B68D40]' : 'text-[#141A17]'}`}
+              className={`h-4 w-4 transition-colors ${isSaved ? 'fill-[#F28C28] text-[#F28C28]' : 'text-[#141A17]'}`}
             />
           </button>
         </div>
@@ -789,10 +837,10 @@ export function MarketplacePortal({
           onClick={() => handleOpenProperty(prop)}
           className="block w-full p-4 text-left"
         >
-          <p className="font-mono text-base font-bold tabular-nums text-[#0F3D2E]">
+          <p className="font-mono text-base font-bold tabular-nums text-[#14532D]">
             {formatMinorUnitsMoney(prop.priceMinorUnits, prop.currency, language)}
             {prop.rentalPeriod ? (
-              <span className="font-sans text-xs font-medium text-[#4F5B54]">
+              <span className="font-sans text-xs font-medium text-[#4B5750]">
                 {' '}
                 / {prop.rentalPeriod}
               </span>
@@ -801,22 +849,22 @@ export function MarketplacePortal({
           <h4 className="mt-1 line-clamp-1 font-display text-base font-semibold text-[#141A17]">
             {prop.title}
           </h4>
-          <p className="mt-1 flex items-center justify-between gap-2 text-xs text-[#4F5B54]">
+          <p className="mt-1 flex items-center justify-between gap-2 text-xs text-[#4B5750]">
             <span className="flex min-w-0 items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
               <span className="truncate">
                 {prop.neighbourhood ? `${prop.neighbourhood}, ` : ''}
                 {prop.cityName}
               </span>
             </span>
             {formatApproxDistanceLabel(prop.distanceKm, language) && (
-              <span className="shrink-0 font-mono text-[11px] font-semibold text-[#0F3D2E]">
+              <span className="shrink-0 font-mono text-[11px] font-semibold text-[#14532D]">
                 {formatApproxDistanceLabel(prop.distanceKm, language)}
               </span>
             )}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#EFECE6] pt-3 text-xs text-[#4F5B54]">
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#EFEFEA] pt-3 text-xs text-[#4B5750]">
             {prop.bedrooms !== null && prop.bedrooms > 0 ? (
               <span className="flex items-center gap-1 tabular-nums">
                 <BedDouble className="h-3.5 w-3.5" /> {prop.bedrooms}
@@ -840,7 +888,7 @@ export function MarketplacePortal({
                 <TrustBadgeBar badges={prop.trustBadges} language={language} compact />
               </div>
             ) : verified ? (
-              <span className="ml-auto flex items-center gap-1 font-semibold text-[#0F3D2E]">
+              <span className="ml-auto flex items-center gap-1 font-semibold text-[#14532D]">
                 <CheckCircle2 className="h-3.5 w-3.5" /> {t.trust.identityVerified}
               </span>
             ) : null}
@@ -853,7 +901,7 @@ export function MarketplacePortal({
   return (
     <div className="space-y-8">
       {/* Desktop Quick Sub-Navigation & Responsive Location / Listing Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-white p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-white p-3.5 sm:p-4">
         <div className="hidden flex-wrap items-center gap-2 md:flex">
           {(
             [
@@ -933,8 +981,8 @@ export function MarketplacePortal({
                 }}
                 className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F7F6F2] text-[#4F5B54] hover:text-[#141A17]'
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F7F7F5] text-[#4B5750] hover:text-[#141A17]'
                 }`}
               >
                 {item.label}
@@ -947,9 +995,9 @@ export function MarketplacePortal({
           <button
             type="button"
             onClick={() => setLocationPickerOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold text-[#141A17]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold text-[#141A17]"
           >
-            <MapPin className="h-3.5 w-3.5 text-[#0F3D2E]" />
+            <MapPin className="h-3.5 w-3.5 text-[#14532D]" />
             <span>
               {language === 'fr' ? selectedCityObj.nameFr : selectedCityObj.nameEn} ({selectedRegionCode})
             </span>
@@ -958,7 +1006,7 @@ export function MarketplacePortal({
           <button
             type="button"
             onClick={handleStartListProperty}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#B68D40] px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:bg-[#c59d4f]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F28C28] px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:bg-[#DC7818]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t.owner.listYourProperty}</span>
@@ -967,25 +1015,25 @@ export function MarketplacePortal({
       </div>
 
       {wizardNotice && (
-        <div className="rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-4 text-xs font-semibold text-[#0F3D2E]">
+        <div className="rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-4 text-xs font-semibold text-[#14532D]">
           {wizardNotice}
         </div>
       )}
 
       {/* Location Selector Drawer */}
       {locationPickerOpen && (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="font-display text-base font-semibold text-[#141A17]">
                 {t.marketplace.selectLocation}
               </h3>
-              <p className="mt-0.5 text-xs text-[#4F5B54]">{t.marketplace.gpsRationale}</p>
+              <p className="mt-0.5 text-xs text-[#4B5750]">{t.marketplace.gpsRationale}</p>
             </div>
             <button
               type="button"
               onClick={() => handleDetectGps()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold text-[#0F3D2E]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold text-[#14532D]"
             >
               <Navigation className="h-3.5 w-3.5" />
               <span>{t.marketplace.useGps}</span>
@@ -1004,8 +1052,8 @@ export function MarketplacePortal({
                 }}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                   selectedCitySlug === city.slug
-                    ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                    : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                    ? 'border-[#14532D] bg-[#14532D] text-white'
+                    : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                 }`}
               >
                 {language === 'fr' ? city.nameFr : city.nameEn}
@@ -1017,22 +1065,64 @@ export function MarketplacePortal({
 
       {/* Search Bar with Live Location Autocomplete & Near Me Trigger (Home & Explore) */}
       {(view === 'home' || view === 'explore') && (
-        <div className="relative rounded-xl border border-[#E2DFD7] bg-white p-4">
+        <div className="relative rounded-xl border border-[#E2E4DF] bg-white p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               setShowSuggestions(false);
-              if (searchInput.trim()) {
+              const raw = searchInput.trim();
+              if (raw) {
                 setRecentSearches((prev) =>
-                  [searchInput.trim(), ...prev.filter((s) => s !== searchInput.trim())].slice(0, 6),
+                  [raw, ...prev.filter((s) => s !== raw)].slice(0, 6),
                 );
+                const parsedLoc = parseLocationQuery(raw);
+                if (parsedLoc.matchedKind === 'neighbourhood' && parsedLoc.neighbourhood && parsedLoc.citySlug) {
+                  setFilterRegion(parsedLoc.regionCode ?? '');
+                  setFilterCity(parsedLoc.citySlug);
+                  setSelectedCitySlug(parsedLoc.citySlug);
+                  setFilterNeighbourhood(parsedLoc.neighbourhood);
+                  setDebouncedKeyword('');
+                  setActiveBounds(null);
+                  setPendingBounds(null);
+                  if (parsedLoc.bounds) setMapFitBounds(parsedLoc.bounds);
+                  if (parsedLoc.center) {
+                    setMapCenter(parsedLoc.center);
+                    setMapZoom(14);
+                  }
+                } else if (parsedLoc.matchedKind === 'city' && parsedLoc.citySlug) {
+                  setFilterRegion(parsedLoc.regionCode ?? '');
+                  setFilterCity(parsedLoc.citySlug);
+                  setSelectedCitySlug(parsedLoc.citySlug);
+                  setFilterNeighbourhood('');
+                  setDebouncedKeyword('');
+                  setActiveBounds(null);
+                  setPendingBounds(null);
+                  if (parsedLoc.bounds) setMapFitBounds(parsedLoc.bounds);
+                  if (parsedLoc.center) {
+                    setMapCenter(parsedLoc.center);
+                    setMapZoom(12);
+                  }
+                } else if (parsedLoc.matchedKind === 'country') {
+                  setFilterRegion('');
+                  setFilterCity('');
+                  setFilterNeighbourhood('');
+                  setDebouncedKeyword('');
+                  setActiveBounds(null);
+                  setPendingBounds(null);
+                  setMapFitBounds(CAMEROON_COUNTRY_BOUNDS);
+                } else {
+                  setDebouncedKeyword(raw);
+                }
+              } else {
+                setDebouncedKeyword('');
               }
+              setPage(1);
               setView('explore');
             }}
             className="flex flex-wrap items-center gap-2.5"
           >
-            <div className="relative flex min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5">
-              <Search className="h-4 w-4 shrink-0 text-[#4F5B54]" />
+            <div className="relative flex min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5">
+              <Search className="h-4 w-4 shrink-0 text-[#4B5750]" />
               <input
                 type="text"
                 value={searchInput}
@@ -1052,7 +1142,7 @@ export function MarketplacePortal({
                     setLocationSuggestions([]);
                   }}
                   aria-label={t.marketplace.clearSearch}
-                  className="text-xs font-semibold text-[#4F5B54]"
+                  className="text-xs font-semibold text-[#4B5750]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1064,8 +1154,8 @@ export function MarketplacePortal({
               onClick={() => setNearMePromptOpen((v) => !v)}
               className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                 nearMeCoords
-                  ? 'border-[#0F3D2E] bg-[#EEF5F1] text-[#0F3D2E]'
-                  : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17] hover:border-[#0F3D2E]'
+                  ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                  : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D]'
               }`}
             >
               <Navigation className="h-3.5 w-3.5" />
@@ -1078,7 +1168,7 @@ export function MarketplacePortal({
                 setExploreDisplayMode('map');
                 setView('explore');
               }}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-xs font-semibold text-[#0F3D2E] hover:border-[#0F3D2E]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-xs font-semibold text-[#14532D] hover:border-[#14532D]"
             >
               <MapIcon className="h-3.5 w-3.5" />
               <span>{t.geo.mapView}</span>
@@ -1086,7 +1176,7 @@ export function MarketplacePortal({
 
             <button
               type="submit"
-              className="shrink-0 whitespace-nowrap rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#195843]"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-[#14532D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224]"
             >
               Search
             </button>
@@ -1094,16 +1184,16 @@ export function MarketplacePortal({
 
           {/* Location Autocomplete Dropdown */}
           {showSuggestions && locationSuggestions.length > 0 && (
-            <div className="mt-2 divide-y divide-[#EFECE6] rounded-xl border border-[#E2DFD7] bg-white shadow-lg">
+            <div className="mt-2 divide-y divide-[#EFEFEA] rounded-xl border border-[#E2E4DF] bg-white shadow-lg">
               {locationSuggestions.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => handleSelectSuggestion(s)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs hover:bg-[#F7F6F2]"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs hover:bg-[#F7F7F5]"
                 >
                   <span className="flex items-center gap-2 font-semibold text-[#141A17]">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
                     <span>{s.label}</span>
                   </span>
                   <span className="text-[11px] text-[#78837C]">{s.subtitle}</span>
@@ -1114,19 +1204,19 @@ export function MarketplacePortal({
 
           {/* Near Me Rationale & Radius Controls Drawer */}
           {nearMePromptOpen && (
-            <div className="mt-3 rounded-xl border border-[#0F3D2E]/25 bg-[#F7F6F2] p-4 space-y-3">
+            <div className="mt-3 rounded-xl border border-[#14532D]/25 bg-[#F7F7F5] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-[#141A17]">
                     {language === 'fr' ? 'Decouverte de biens a proximite' : 'Discover Properties Near You'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#4F5B54]">{t.marketplace.gpsRationale}</p>
+                  <p className="mt-0.5 text-[11px] text-[#4B5750]">{t.marketplace.gpsRationale}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleDetectGps(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#195843]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0F4224]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
                     <span>{t.marketplace.useGps}</span>
@@ -1144,7 +1234,7 @@ export function MarketplacePortal({
                         setView('explore');
                       }
                     }}
-                    className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs font-semibold text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs font-semibold text-[#141A17]"
                   >
                     Search around {selectedCityObj.nameEn}
                   </button>
@@ -1155,7 +1245,7 @@ export function MarketplacePortal({
           )}
 
           {recentSearches.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#4F5B54]">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#4B5750]">
               <Clock className="h-3.5 w-3.5" />
               <span>{t.marketplace.recentSearches}:</span>
               {recentSearches.map((term) => (
@@ -1166,7 +1256,7 @@ export function MarketplacePortal({
                     setSearchInput(term);
                     setView('explore');
                   }}
-                  className="rounded-md bg-[#F7F6F2] px-2.5 py-1 font-medium text-[#141A17] hover:bg-[#EFECE6]"
+                  className="rounded-md bg-[#F7F7F5] px-2.5 py-1 font-medium text-[#141A17] hover:bg-[#EFEFEA]"
                 >
                   {term}
                 </button>
@@ -1188,7 +1278,7 @@ export function MarketplacePortal({
               <button
                 type="button"
                 onClick={() => setView('explore')}
-                className="text-xs font-semibold text-[#0F3D2E] hover:underline"
+                className="text-xs font-semibold text-[#14532D] hover:underline"
               >
                 {t.marketplace.exploreAllCta}
               </button>
@@ -1214,7 +1304,7 @@ export function MarketplacePortal({
                       setPage(1);
                       setView('explore');
                     }}
-                    className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#0F3D2E] text-left focus-visible:outline-2 focus-visible:outline-[#0F3D2E]"
+                    className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#E2E4DF] bg-[#14532D] text-left focus-visible:outline-2 focus-visible:outline-[#14532D]"
                   >
                     <img
                       src={resolveHomeCardUrl(card.id, media.src)}
@@ -1237,7 +1327,7 @@ export function MarketplacePortal({
                           {language === 'fr' ? card.subtitleFr : card.subtitleEn}
                         </p>
                       </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#0F3D2E] transition-transform duration-300 group-hover:translate-x-0.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#14532D] transition-transform duration-300 group-hover:translate-x-0.5">
                         <ChevronRight className="h-4 w-4" />
                       </span>
                     </div>
@@ -1256,7 +1346,7 @@ export function MarketplacePortal({
                     ? 'Ventes Residentielles, Terrains & Immobilier Pro'
                     : 'Property Sales, Land Plots & Commercial Spaces'}
                 </h2>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   {language === 'fr'
                     ? 'Explorez les appartements a vendre, terrains titres, boutiques, bureaux et entrepots.'
                     : 'Dedicated sectors for houses & apartments for sale, titled land, offices, retail shops, and warehouses.'}
@@ -1323,7 +1413,7 @@ export function MarketplacePortal({
                     setPage(1);
                     setView('explore');
                   }}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#0F3D2E] text-left"
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#14532D] text-left"
                 >
                   <img
                     src={resolveAssetUrl(sector.assetKey, sector.media.src)}
@@ -1343,7 +1433,7 @@ export function MarketplacePortal({
           </section>
 
           {/* Photographic Advertiser Promotional Banner */}
-          <section className="relative overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#0F3D2E]">
+          <section className="relative overflow-hidden rounded-2xl border border-[#E2E4DF] bg-[#14532D]">
             <img
               src={resolveAssetUrl('category_buy_house', BRAND_VISUALS.promoBanner)}
               alt={
@@ -1356,18 +1446,21 @@ export function MarketplacePortal({
               referrerPolicy="no-referrer"
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0B2C21]/95 via-[#0F3D2E]/85 to-[#0F3D2E]/45" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0C331C]/95 via-[#14532D]/85 to-[#14532D]/45" />
             <div className="relative flex flex-col items-start justify-between gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
-              <div className="max-w-xl">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#E5D3A8]">
-                  RENTCAM · {language === 'fr' ? 'PROPRIETAIRES & AGENCES' : 'OWNERS & AGENCIES'}
-                </span>
-                <h2 className="mt-1.5 font-display text-2xl font-bold text-white">
+              <div className="max-w-xl space-y-2">
+                <RentcamBrand
+                  variant="full"
+                  size="xs"
+                  tone="dark"
+                  subtitle={language === 'fr' ? 'Propriétaires & Agences' : 'Owners & Agencies'}
+                />
+                <h2 className="font-display text-2xl font-bold text-white">
                   {language === 'fr'
                     ? 'Publiez votre bien immobilier au Cameroun'
                     : 'Showcase your Cameroon property to verified seekers'}
                 </h2>
-                <p className="mt-1.5 text-sm text-[#DCE7E2]">
+                <p className="text-sm text-[#DCE7E2]">
                   {language === 'fr'
                     ? 'Chaque annonce est verifiee par nos administrateurs avant publication publique.'
                     : 'Every submitted house, apartment, guesthouse, land plot, or commercial space receives administrator moderation before going live.'}
@@ -1376,7 +1469,7 @@ export function MarketplacePortal({
               <button
                 type="button"
                 onClick={handleStartListProperty}
-                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#B68D40] px-5 py-3 text-sm font-bold text-[#141A17] transition-colors hover:bg-[#c59d4f]"
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-bold text-[#141A17] shadow-sm hover:bg-[#DC7818] rentcam-press"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t.owner.listYourProperty}</span>
@@ -1390,18 +1483,14 @@ export function MarketplacePortal({
               {t.marketplace.featuredTitle}
             </h2>
             {loading ? (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-                {[1, 2, 3].map((k) => (
-                  <div key={k} className="h-72 animate-pulse rounded-xl bg-[#EFECE6]" />
-                ))}
-              </div>
+              <RentcamSkeletonGrid count={3} columnsClassName="grid-cols-1 md:grid-cols-3" />
             ) : featured.length === 0 ? (
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
-                <p className="text-sm font-semibold text-[#141A17]">{t.marketplace.noListingsTitle}</p>
-                <p className="mt-1 text-xs text-[#4F5B54]">{t.marketplace.noListingsBody}</p>
-              </div>
+              <RentcamEmptyState
+                title={t.marketplace.noListingsTitle}
+                description={t.marketplace.noListingsBody}
+              />
             ) : (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-3 rentcam-fade-in">
                 {featured.map(renderPropertyCard)}
               </div>
             )}
@@ -1413,7 +1502,7 @@ export function MarketplacePortal({
               {t.marketplace.recentlyAddedTitle}
             </h2>
             {recentListings.length === 0 ? (
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-xs text-[#4F5B54]">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-6 text-xs text-[#4B5750]">
                 {t.marketplace.noListingsBody}
               </div>
             ) : (
@@ -1440,7 +1529,7 @@ export function MarketplacePortal({
                       setFilterRegion(loc.regionCode);
                       setView('explore');
                     }}
-                    className="group relative h-44 overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#0F3D2E] text-left focus-visible:outline-2 focus-visible:outline-[#0F3D2E]"
+                    className="group relative h-44 overflow-hidden rounded-2xl border border-[#E2E4DF] bg-[#14532D] text-left focus-visible:outline-2 focus-visible:outline-[#14532D]"
                   >
                     {destImg && (
                       <img
@@ -1488,13 +1577,13 @@ export function MarketplacePortal({
                   setExploreDisplayMode('split');
                   setView('explore');
                 }}
-                className="text-xs font-semibold text-[#0F3D2E] hover:underline"
+                className="text-xs font-semibold text-[#14532D] hover:underline"
               >
                 {language === 'fr' ? 'Voir sur la carte' : `Explore ${selectedCityObj.nameEn} on Map`}
               </button>
             </div>
             {nearSelected.length === 0 ? (
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-xs text-[#4F5B54]">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-6 text-xs text-[#4B5750]">
                 No approved listings in {selectedCityObj.nameEn} yet.
               </div>
             ) : (
@@ -1506,7 +1595,7 @@ export function MarketplacePortal({
             {(geoRecommendations.guesthousesNearDestination.length > 0 ||
               geoRecommendations.commercialBusinessHubs.length > 0 ||
               geoRecommendations.landInRegion.length > 0) && (
-              <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+              <div className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#141A17]">
                     {t.geo.locationRecommendations} · {selectedCityObj.nameEn} & Region {selectedRegionCode}
@@ -1521,7 +1610,7 @@ export function MarketplacePortal({
                           setExploreDisplayMode('split');
                           setView('explore');
                         }}
-                        className="rounded-lg bg-[#EEF5F1] px-3 py-1 font-semibold text-[#0F3D2E]"
+                        className="rounded-lg bg-[#ECF5EF] px-3 py-1 font-semibold text-[#14532D]"
                       >
                         {geoRecommendations.guesthousesNearDestination.length} Guesthouses in {selectedCityObj.nameEn}
                       </button>
@@ -1548,7 +1637,7 @@ export function MarketplacePortal({
                           setExploreDisplayMode('split');
                           setView('explore');
                         }}
-                        className="rounded-lg bg-[#F7F6F2] px-3 py-1 font-semibold text-[#141A17]"
+                        className="rounded-lg bg-[#F7F7F5] px-3 py-1 font-semibold text-[#141A17]"
                       >
                         {geoRecommendations.landInRegion.length} Land Plots in {selectedRegionCode}
                       </button>
@@ -1582,7 +1671,114 @@ export function MarketplacePortal({
 
       {/* EXPLORE VIEW */}
       {view === 'explore' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          {/* Progressive 5-Level Location Discovery Strip */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E4DF] bg-white px-3.5 py-2.5 text-xs">
+            <span className="font-semibold text-[#4B5750]">
+              {language === 'fr' ? 'Zone :' : 'Location:'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterRegion('');
+                setFilterCity('');
+                setFilterNeighbourhood('');
+                setActiveBounds(null);
+                setPendingBounds(null);
+                setNearMeCoords(null);
+                setMapFitBounds(CAMEROON_COUNTRY_BOUNDS);
+                setPage(1);
+              }}
+              className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                !filterCity && !filterNeighbourhood
+                  ? 'bg-[#14532D] text-white'
+                  : 'bg-[#F7F7F5] text-[#141A17] hover:bg-[#ECF5EF]'
+              }`}
+            >
+              Cameroon
+            </button>
+            <ChevronRight className="h-3.5 w-3.5 text-[#9AA39D]" />
+            <select
+              aria-label="Select city"
+              value={filterCity}
+              onChange={(e) => {
+                const nextCity = e.target.value;
+                setFilterCity(nextCity);
+                setFilterNeighbourhood('');
+                setActiveBounds(null);
+                setPendingBounds(null);
+                setNearMeCoords(null);
+                if (nextCity && CAMEROON_CITY_CENTROIDS[nextCity]) {
+                  const c = CAMEROON_CITY_CENTROIDS[nextCity];
+                  setFilterRegion(c.regionCode);
+                  setSelectedCitySlug(nextCity);
+                  setMapCenter({ lat: c.lat, lng: c.lng });
+                  setMapFitBounds(computeBoundingBoxFromCenter(c.lat, c.lng, 10));
+                  setMapZoom(12);
+                } else {
+                  setMapFitBounds(CAMEROON_COUNTRY_BOUNDS);
+                }
+                setPage(1);
+              }}
+              className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 font-semibold text-[#141A17]"
+            >
+              <option value="">{language === 'fr' ? 'Toutes les villes' : 'All cities'}</option>
+              {CAMEROON_CITIES.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {language === 'fr' ? c.nameFr : c.nameEn}
+                </option>
+              ))}
+            </select>
+            {filterCity && (
+              <>
+                <ChevronRight className="h-3.5 w-3.5 text-[#9AA39D]" />
+                <select
+                  aria-label="Select quarter or neighbourhood"
+                  value={filterNeighbourhood}
+                  onChange={(e) => {
+                    const nextQ = e.target.value;
+                    setFilterNeighbourhood(nextQ);
+                    setActiveBounds(null);
+                    setPendingBounds(null);
+                    if (nextQ) {
+                      const qArea = getQuarterSearchArea(nextQ, filterCity);
+                      if (qArea) {
+                        setMapCenter({ lat: qArea.lat, lng: qArea.lng });
+                        setMapFitBounds(qArea.bounds);
+                        setMapZoom(14);
+                      }
+                      setSearchInput(`${nextQ}, ${CAMEROON_CITY_CENTROIDS[filterCity]?.nameEn ?? filterCity}`);
+                    } else if (CAMEROON_CITY_CENTROIDS[filterCity]) {
+                      const c = CAMEROON_CITY_CENTROIDS[filterCity];
+                      setMapFitBounds(computeBoundingBoxFromCenter(c.lat, c.lng, 10));
+                      setSearchInput(c.nameEn);
+                    }
+                    setPage(1);
+                  }}
+                  className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 font-semibold text-[#141A17]"
+                >
+                  <option value="">{language === 'fr' ? 'Tous les quartiers' : 'All quarters'}</option>
+                  {CAMEROON_NEIGHBOURHOOD_CENTROIDS.filter((h) => h.citySlug === filterCity).map((h) => (
+                    <option key={h.slug} value={h.name}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#14532D]">
+              <input
+                type="checkbox"
+                checked={verifiedOnly}
+                onChange={(e) => {
+                  setVerifiedOnly(e.target.checked);
+                  setPage(1);
+                }}
+                className="h-3.5 w-3.5 accent-[#F28C28]"
+              />
+              <span>{language === 'fr' ? 'Vérifiés uniquement' : 'Verified only'}</span>
+            </label>
+          </div>
           {/* Category Tabs */}
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -1595,8 +1791,8 @@ export function MarketplacePortal({
               }}
               className={`rounded-lg border px-3.5 py-2 text-xs font-semibold ${
                 !categorySlug
-                  ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                  : 'border-[#E2DFD7] bg-white text-[#4F5B54]'
+                  ? 'border-[#14532D] bg-[#14532D] text-white'
+                  : 'border-[#E2E4DF] bg-white text-[#4B5750]'
               }`}
             >
               All Categories
@@ -1613,8 +1809,8 @@ export function MarketplacePortal({
                 }}
                 className={`rounded-lg border px-3.5 py-2 text-xs font-semibold ${
                   categorySlug === cat.slug
-                    ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                    : 'border-[#E2DFD7] bg-white text-[#4F5B54]'
+                    ? 'border-[#14532D] bg-[#14532D] text-white'
+                    : 'border-[#E2E4DF] bg-white text-[#4B5750]'
                 }`}
               >
                 {language === 'fr' ? cat.fr : cat.en}
@@ -1624,7 +1820,7 @@ export function MarketplacePortal({
             <button
               type="button"
               onClick={handleStartListProperty}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-[#B68D40] px-3.5 py-2 text-xs font-semibold text-[#141A17]"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-[#F28C28] px-3.5 py-2 text-xs font-semibold text-[#141A17]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{t.owner.listYourProperty}</span>
@@ -1633,7 +1829,7 @@ export function MarketplacePortal({
             <button
               type="button"
               onClick={() => setFiltersOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F3D2E]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-white px-3.5 py-2 text-xs font-semibold text-[#14532D]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>{t.marketplace.filtersTitle}</span>
@@ -1650,7 +1846,7 @@ export function MarketplacePortal({
                   setPage(1);
                 }}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  !propertyType ? 'bg-[#195843] text-white' : 'bg-[#EFECE6] text-[#4F5B54]'
+                  !propertyType ? 'bg-[#0F4224] text-white' : 'bg-[#EFEFEA] text-[#4B5750]'
                 }`}
               >
                 All types
@@ -1665,8 +1861,8 @@ export function MarketplacePortal({
                   }}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
                     propertyType === sub.slug
-                      ? 'bg-[#195843] text-white'
-                      : 'bg-[#EFECE6] text-[#4F5B54]'
+                      ? 'bg-[#0F4224] text-white'
+                      : 'bg-[#EFEFEA] text-[#4B5750]'
                   }`}
                 >
                   {language === 'fr' ? sub.nameFr : sub.nameEn}
@@ -1677,7 +1873,7 @@ export function MarketplacePortal({
 
           {/* Filter Panel */}
           {filtersOpen && (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <select
                   value={filterRegion}
@@ -1686,7 +1882,7 @@ export function MarketplacePortal({
                     setFilterCity('');
                     setPage(1);
                   }}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 >
                   <option value="">All Cameroon Regions</option>
                   {CAMEROON_REGIONS.map((r) => (
@@ -1702,7 +1898,7 @@ export function MarketplacePortal({
                     setFilterCity(e.target.value);
                     setPage(1);
                   }}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 >
                   <option value="">All Cities</option>
                   {(filterRegion
@@ -1720,7 +1916,7 @@ export function MarketplacePortal({
                   value={filterNeighbourhood}
                   onChange={(e) => setFilterNeighbourhood(e.target.value)}
                   placeholder="Neighbourhood (e.g. Bastos)"
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 />
 
                 <div className="flex gap-2">
@@ -1729,14 +1925,14 @@ export function MarketplacePortal({
                     value={minPrice}
                     onChange={(e) => setMinPrice(e.target.value)}
                     placeholder="Min XAF"
-                    className="w-1/2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 text-xs"
+                    className="w-1/2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 text-xs"
                   />
                   <input
                     type="number"
                     value={maxPrice}
                     onChange={(e) => setMaxPrice(e.target.value)}
                     placeholder="Max XAF"
-                    className="w-1/2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 text-xs"
+                    className="w-1/2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 text-xs"
                   />
                 </div>
 
@@ -1747,7 +1943,7 @@ export function MarketplacePortal({
                     value={minBedrooms}
                     onChange={(e) => setMinBedrooms(e.target.value)}
                     placeholder="Min Bedrooms"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                 )}
 
@@ -1758,7 +1954,7 @@ export function MarketplacePortal({
                     value={minBathrooms}
                     onChange={(e) => setMinBathrooms(e.target.value)}
                     placeholder="Min Bathrooms"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                 )}
 
@@ -1766,7 +1962,7 @@ export function MarketplacePortal({
                   <select
                     value={furnishedStatus}
                     onChange={(e) => setFurnishedStatus(e.target.value as FurnishedStatus | '')}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   >
                     <option value="">Any Furnishing</option>
                     <option value="furnished">Furnished</option>
@@ -1782,14 +1978,14 @@ export function MarketplacePortal({
                       value={checkInDate}
                       onChange={(e) => setCheckInDate(e.target.value)}
                       aria-label="Check-in date"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                     <input
                       type="date"
                       value={checkOutDate}
                       onChange={(e) => setCheckOutDate(e.target.value)}
                       aria-label="Check-out date"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                     <input
                       type="number"
@@ -1797,7 +1993,7 @@ export function MarketplacePortal({
                       value={guests}
                       onChange={(e) => setGuests(e.target.value)}
                       placeholder="Guests"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                     <input
                       type="number"
@@ -1805,12 +2001,12 @@ export function MarketplacePortal({
                       value={rooms}
                       onChange={(e) => setRooms(e.target.value)}
                       placeholder="Rooms"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                     <select
                       value={rentalPeriod}
                       onChange={(e) => setRentalPeriod(e.target.value as RentalPeriod | '')}
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     >
                       <option value="">Daily / Weekly</option>
                       <option value="daily">Daily</option>
@@ -1826,7 +2022,7 @@ export function MarketplacePortal({
                       value={minLandSizeSqm}
                       onChange={(e) => setMinLandSizeSqm(e.target.value)}
                       placeholder="Min Land m²"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                     <input
                       type="number"
@@ -1834,7 +2030,7 @@ export function MarketplacePortal({
                       value={maxLandSizeSqm}
                       onChange={(e) => setMaxLandSizeSqm(e.target.value)}
                       placeholder="Max Land m²"
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                     />
                   </>
                 )}
@@ -1846,14 +2042,14 @@ export function MarketplacePortal({
                     value={minBuildingSizeSqm}
                     onChange={(e) => setMinBuildingSizeSqm(e.target.value)}
                     placeholder="Min Floor / Building m²"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                 )}
 
                 <select
                   value={propertyCondition}
                   onChange={(e) => setPropertyCondition(e.target.value as PropertyCondition | '')}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 >
                   <option value="">Any Condition</option>
                   {PROPERTY_CONDITIONS.map((c) => (
@@ -1866,7 +2062,7 @@ export function MarketplacePortal({
                 <select
                   value={sellerType}
                   onChange={(e) => setSellerType(e.target.value as 'owner' | 'agency' | '')}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 >
                   <option value="">Owner & Agency</option>
                   <option value="owner">Individual Owner / Agent</option>
@@ -1879,7 +2075,7 @@ export function MarketplacePortal({
                     onChange={(e) =>
                       setCommercialTransactionMode(e.target.value as 'rent' | 'sale' | '')
                     }
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   >
                     <option value="">Commercial Rent & Sale</option>
                     <option value="rent">Commercial For Rent</option>
@@ -1894,7 +2090,7 @@ export function MarketplacePortal({
                     type="checkbox"
                     checked={titleDeedOnly}
                     onChange={(e) => setTitleDeedOnly(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F3D2E]"
+                    className="h-4 w-4 accent-[#14532D]"
                   />
                   <span>Declared Titre Foncier / Land Certificate Only</span>
                 </label>
@@ -1903,9 +2099,18 @@ export function MarketplacePortal({
                     type="checkbox"
                     checked={readyForOccupation}
                     onChange={(e) => setReadyForOccupation(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F3D2E]"
+                    className="h-4 w-4 accent-[#14532D]"
                   />
                   <span>Ready for Occupation Only</span>
+                </label>
+                <label className="inline-flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={verifiedOnly}
+                    onChange={(e) => setVerifiedOnly(e.target.checked)}
+                    className="h-4 w-4 accent-[#F28C28]"
+                  />
+                  <span>Verified Properties &amp; Advertisers Only</span>
                 </label>
               </div>
 
@@ -1916,7 +2121,7 @@ export function MarketplacePortal({
               )}
 
               <div>
-                <p className="mb-2 text-xs font-semibold text-[#4F5B54]">
+                <p className="mb-2 text-xs font-semibold text-[#4B5750]">
                   {t.marketplace.amenities}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -1935,8 +2140,8 @@ export function MarketplacePortal({
                         }
                         className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                           active
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                            ? 'border-[#14532D] bg-[#14532D] text-white'
+                            : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                         }`}
                       >
                         {language === 'fr' ? am.nameFr : am.nameEn}
@@ -1968,6 +2173,7 @@ export function MarketplacePortal({
                     setPropertyCondition('');
                     setReadyForOccupation(false);
                     setTitleDeedOnly(false);
+                    setVerifiedOnly(false);
                     setSellerType('');
                     setCommercialTransactionMode('');
                     setSelectedAmenities([]);
@@ -1976,7 +2182,7 @@ export function MarketplacePortal({
                     setRentalPeriod('');
                     setPage(1);
                   }}
-                  className="rounded-lg border border-[#E2DFD7] px-3.5 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                  className="rounded-lg border border-[#E2E4DF] px-3.5 py-1.5 text-xs font-semibold text-[#4B5750]"
                 >
                   {t.marketplace.resetFilters}
                 </button>
@@ -1985,17 +2191,17 @@ export function MarketplacePortal({
           )}
 
           {/* Active Radius & Sort & Map/List/Split Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-white p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-white p-3.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[#4F5B54]">
+              <span className="text-xs font-semibold text-[#4B5750]">
                 {exploreTotal} approved listing(s)
               </span>
 
               {nearMeCoords && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#0F3D2E]/25 bg-[#EEF5F1] px-2.5 py-1 text-xs">
-                  <Navigation className="h-3 w-3 text-[#0F3D2E]" />
-                  <span className="font-semibold text-[#0F3D2E]">{nearMeCoords.label}</span>
-                  <span className="text-[#4F5B54]">· {t.geo.radiusKm}:</span>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#14532D]/25 bg-[#ECF5EF] px-2.5 py-1 text-xs">
+                  <Navigation className="h-3 w-3 text-[#14532D]" />
+                  <span className="font-semibold text-[#14532D]">{nearMeCoords.label}</span>
+                  <span className="text-[#4B5750]">· {t.geo.radiusKm}:</span>
                   {RADIUS_PRESETS_KM.map((km) => (
                     <button
                       key={km}
@@ -2007,7 +2213,7 @@ export function MarketplacePortal({
                       }}
                       className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                         radiusKm === km
-                          ? 'bg-[#0F3D2E] text-white'
+                          ? 'bg-[#14532D] text-white'
                           : 'bg-white text-[#141A17]'
                       }`}
                     >
@@ -2028,7 +2234,7 @@ export function MarketplacePortal({
                       }
                     }}
                     placeholder="km"
-                    className="w-12 rounded border border-[#E2DFD7] bg-white px-1.5 py-0.5 font-mono text-[11px]"
+                    className="w-12 rounded border border-[#E2E4DF] bg-white px-1.5 py-0.5 font-mono text-[11px]"
                   />
                   <button
                     type="button"
@@ -2038,7 +2244,7 @@ export function MarketplacePortal({
                       setPage(1);
                     }}
                     aria-label="Clear radius search"
-                    className="ml-1 text-[#4F5B54] hover:text-[#141A17]"
+                    className="ml-1 text-[#4B5750] hover:text-[#141A17]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -2053,7 +2259,7 @@ export function MarketplacePortal({
                     setPendingBounds(null);
                     setPage(1);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
                 >
                   <span>Clear map area filter</span>
                   <X className="h-3 w-3" />
@@ -2063,7 +2269,7 @@ export function MarketplacePortal({
 
             <div className="flex flex-wrap items-center gap-2">
               {/* View Switcher: Split / Map / List */}
-              <div className="inline-flex rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-0.5">
+              <div className="inline-flex rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-0.5">
                 {(
                   [
                     { id: 'split', label: t.geo.splitView, icon: LayoutGrid },
@@ -2079,7 +2285,7 @@ export function MarketplacePortal({
                       type="button"
                       onClick={() => setExploreDisplayMode(mode.id)}
                       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        active ? 'bg-[#0F3D2E] text-white' : 'text-[#4F5B54] hover:text-[#141A17]'
+                        active ? 'bg-[#14532D] text-white' : 'text-[#4B5750] hover:text-[#141A17]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -2095,7 +2301,7 @@ export function MarketplacePortal({
                   setSort(e.target.value as PropertySortOption);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
               >
                 {nearMeCoords && <option value="nearest">{t.geo.sortNearest}</option>}
                 <option value="newest">{t.marketplace.sortNewest}</option>
@@ -2108,7 +2314,7 @@ export function MarketplacePortal({
           </div>
 
           {mapMissingCoordsCount > 0 && exploreDisplayMode !== 'list' && (
-            <p className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2 text-xs text-[#4F5B54]">
+            <p className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2 text-xs text-[#4B5750]">
               {mapMissingCoordsCount}{' '}
               {language === 'fr'
                 ? 'annonce(s) dans cette recherche n’ont pas encore de point carte et restent visibles en vue Liste.'
@@ -2149,8 +2355,17 @@ export function MarketplacePortal({
                         : CAMEROON_DEFAULT_CENTER)
                     }
                     zoom={mapCenter || filterCity ? mapZoom : CAMEROON_DEFAULT_CENTER.zoom}
+                    fitBoundsTo={mapFitBounds}
                     selectedProperty={selectedMapProperty}
-                    onSelectPropertyPin={(prop) => setSelectedMapProperty(prop)}
+                    hoveredPropertyId={hoveredPropertyId}
+                    onHoverPropertyPin={(id) => setHoveredPropertyId(id)}
+                    onSelectPropertyPin={(prop) => {
+                      setSelectedMapProperty(prop);
+                      if (prop && exploreDisplayMode === 'split') {
+                        const card = document.querySelector(`[data-property-id="${prop.id}"]`);
+                        card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      }
+                    }}
                     onOpenPropertyDetail={(prop) => handleOpenProperty(prop)}
                     onBoundsChange={(bounds, zoom) => {
                       setPendingBounds(bounds);
@@ -2171,7 +2386,7 @@ export function MarketplacePortal({
                         setPendingBounds(null);
                         setPage(1);
                       }}
-                      className="absolute left-1/2 top-3 z-[410] -translate-x-1/2 whitespace-nowrap rounded-lg border border-[#0F3D2E] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[#0F3D2E] shadow-md hover:bg-[#EEF5F1]"
+                      className="absolute left-1/2 top-3 z-[410] -translate-x-1/2 whitespace-nowrap rounded-lg border border-[#14532D] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[#14532D] shadow-md hover:bg-[#ECF5EF]"
                     >
                       {t.geo.searchAreaAction}
                     </button>
@@ -2180,11 +2395,11 @@ export function MarketplacePortal({
 
                 {/* Mobile expandable results drawer toggle when Map-only mode is active */}
                 {exploreDisplayMode === 'map' && (
-                  <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
+                  <div className="rounded-xl border border-[#E2E4DF] bg-white p-3">
                     <button
                       type="button"
                       onClick={() => setMobileDrawerExpanded((v) => !v)}
-                      className="flex w-full items-center justify-between text-xs font-semibold text-[#0F3D2E]"
+                      className="flex w-full items-center justify-between text-xs font-semibold text-[#14532D]"
                     >
                       <span>
                         {mobileDrawerExpanded ? 'Hide matching properties list' : `Show ${exploreItems.length} matching properties below map`}
@@ -2205,25 +2420,22 @@ export function MarketplacePortal({
             {exploreDisplayMode !== 'map' && (
               <div className={exploreDisplayMode === 'split' ? 'lg:col-span-6 space-y-5' : 'space-y-5'}>
                 {loading ? (
-                  <div
-                    className={`grid grid-cols-1 gap-5 ${
-                      exploreDisplayMode === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-3'
-                    }`}
-                  >
-                    {[1, 2, 3, 4].map((k) => (
-                      <div key={k} className="h-72 animate-pulse rounded-xl bg-[#EFECE6]" />
-                    ))}
-                  </div>
+                  <RentcamSkeletonGrid
+                    count={exploreDisplayMode === 'split' ? 4 : 6}
+                    columnsClassName={
+                      exploreDisplayMode === 'split'
+                        ? 'grid-cols-1 md:grid-cols-2'
+                        : 'grid-cols-1 md:grid-cols-3'
+                    }
+                  />
                 ) : exploreItems.length === 0 ? (
-                  <div className="rounded-xl border border-[#E2DFD7] bg-white p-8">
-                    <h3 className="font-display text-lg font-bold text-[#141A17]">
-                      {t.marketplace.noListingsTitle}
-                    </h3>
-                    <p className="mt-1 text-sm text-[#4F5B54]">{t.marketplace.noListingsBody}</p>
-                  </div>
+                  <RentcamEmptyState
+                    title={t.marketplace.noListingsTitle}
+                    description={t.marketplace.noListingsBody}
+                  />
                 ) : (
                   <div
-                    className={`grid grid-cols-1 gap-5 ${
+                    className={`grid grid-cols-1 gap-5 rentcam-fade-in ${
                       exploreDisplayMode === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-3'
                     }`}
                   >
@@ -2237,7 +2449,7 @@ export function MarketplacePortal({
                       type="button"
                       disabled={page <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="rounded-lg border border-[#E2DFD7] bg-white p-2 disabled:opacity-40"
+                      className="rounded-lg border border-[#E2E4DF] bg-white p-2 disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -2248,7 +2460,7 @@ export function MarketplacePortal({
                       type="button"
                       disabled={page >= explorePages}
                       onClick={() => setPage((p) => Math.min(explorePages, p + 1))}
-                      className="rounded-lg border border-[#E2DFD7] bg-white p-2 disabled:opacity-40"
+                      className="rounded-lg border border-[#E2E4DF] bg-white p-2 disabled:opacity-40"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -2306,25 +2518,25 @@ export function MarketplacePortal({
       {view === 'saved' && (
         <div>
           {!session ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8">
               <h3 className="font-display text-lg font-bold text-[#141A17]">
                 {t.marketplace.savedAuthTitle}
               </h3>
-              <p className="mt-1 text-sm text-[#4F5B54]">{t.marketplace.savedAuthBody}</p>
+              <p className="mt-1 text-sm text-[#4B5750]">{t.marketplace.savedAuthBody}</p>
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="mt-4 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+                className="mt-4 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white"
               >
                 {t.auth.signInCta}
               </button>
             </div>
           ) : savedItems.length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8">
               <h3 className="font-display text-lg font-bold text-[#141A17]">
                 {t.marketplace.savedEmptyTitle}
               </h3>
-              <p className="mt-1 text-sm text-[#4F5B54]">{t.marketplace.savedEmptyBody}</p>
+              <p className="mt-1 text-sm text-[#4B5750]">{t.marketplace.savedEmptyBody}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 110" width="420" height="110" fill="none" role="img" aria-label="RENTCAM">
+  <!-- Connected Home Symbol -->
+  <g transform="translate(8, 6) scale(0.82)">
+    <path d="M19 66C19 90.5 39.5 107 64 107C84.5 107 101 94.5 105.5 76" stroke="#F28C28" stroke-width="6.5" stroke-linecap="round" />
+    <path d="M101 38C96.5 29 89.5 22 80.5 17.5" stroke="#F28C28" stroke-width="5" stroke-linecap="round" />
+    <path d="M22 50L60 18L98 50" stroke="#14532D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M79 25V17.5C79 16.4 79.9 15.5 81 15.5H85.5C86.6 15.5 87.5 16.4 87.5 17.5V32" fill="#14532D" />
+    <path d="M32 49V64.5C32 80.5 46.5 91.5 60 101.5C73.5 91.5 88 80.5 88 64.5V49L60 25.5L32 49Z" fill="#14532D" />
+    <path d="M60 91.5C51 84.5 42 76.2 42 65.5C42 56.4 50 49 60 49C70 49 78 56.4 78 65.5C78 76.2 69 84.5 60 91.5Z" fill="#FFFFFF" fill-opacity="0.14" />
+    <rect x="47.5" y="49" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="62" y="49" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="47.5" y="63.5" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="62" y="63.5" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <circle cx="60" cy="83.5" r="3.4" fill="#FFFFFF" />
+  </g>
+  <!-- Wordmark: RENT (Forest Green) + CAM (Orange) -->
+  <text
+    x="116"
+    y="72"
+    font-family="'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
+    font-size="56"
+    font-weight="800"
+    letter-spacing="-1.8"
+  >
+    <tspan fill="#14532D">RENT</tspan><tspan fill="#F28C28">CAM</tspan>
+  </text>
+</svg>

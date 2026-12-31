@@ -32,6 +32,7 @@ import {
 } from '../../../shared/navigation/navigationConfig';
 import type { AppRole, SupportedLanguage, UserProfile } from '../../../shared/types/domain';
 import { SlideOutDrawer } from './SlideOutDrawer';
+import { RentcamBrand, RovanSignature } from '../brand/RentcamBrand';
 
 const ITEM_ICONS: Record<PublicSidebarItemId, typeof Home> = {
   'buy-properties': KeyRound,
@@ -161,33 +162,28 @@ export function PublicSidebarDrawer({
       ariaLabel={t.nav.openMenu}
       closeLabel={t.nav.closeMenu}
       headerContent={
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F3D2E] font-display text-xs font-bold text-white">
-            RC
-          </span>
-          <div className="min-w-0">
-            <p className="font-display text-base font-bold tracking-tight text-[#0F3D2E]">
-              RENTCAM
-            </p>
-            <p className="truncate text-[11px] text-[#4F5B54]">{t.brand.tagline}</p>
-          </div>
+        <div className="min-w-0">
+          <RentcamBrand variant="tagline" size="sm" tagline={t.brand.tagline} />
         </div>
       }
       footerContent={
-        <p className="text-[11px] leading-snug text-[#4F5B54]">{t.brand.marketLabel}</p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-[11px] leading-snug text-[#4B5750]">{t.brand.marketLabel}</p>
+          <RovanSignature tone="light" size="xs" />
+        </div>
       }
     >
       {/* Profile summary card at top of drawer */}
-      <div className="mb-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3">
+      <div className="mb-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3">
         {session ? (
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F3D2E] font-display text-xs font-bold text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#14532D] font-display text-xs font-bold text-white">
               {initials || 'U'}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-[#141A17]">{displayName}</p>
-              <p className="truncate font-mono text-[11px] text-[#4F5B54]">{session.user.email}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#0F3D2E]">
+              <p className="truncate font-mono text-[11px] text-[#4B5750]">{session.user.email}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#14532D]">
                 <ShieldCheck className="h-3 w-3 shrink-0" />
                 <span>
                   {profile?.verificationStatus === 'verified'
@@ -203,7 +199,7 @@ export function PublicSidebarDrawer({
               <p className="font-display text-sm font-bold text-[#141A17]">
                 {language === 'fr' ? 'Bienvenue sur RENTCAM' : 'Welcome to RENTCAM'}
               </p>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 {language === 'fr'
                   ? 'Connectez-vous pour suivre vos favoris, visites et offres.'
                   : 'Sign in to manage saved homes, bookings, and offers.'}
@@ -215,7 +211,7 @@ export function PublicSidebarDrawer({
                 onClose();
                 onOpenAuth();
               }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F3D2E] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#195843]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] rentcam-press"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>{t.auth.signInCta} / {t.auth.registerCta}</span>
@@ -229,12 +225,12 @@ export function PublicSidebarDrawer({
         {visibleGroups.map((group) => {
           const isExpanded = expandedGroups[group.id];
           return (
-            <div key={group.id} className="border-b border-[#EFECE6] pb-2.5 last:border-b-0">
+            <div key={group.id} className="border-b border-[#EFEFEA] pb-2.5 last:border-b-0">
               <button
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={isExpanded}
-                className="flex min-h-[40px] w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#4F5B54] transition-colors hover:bg-[#F7F6F2] hover:text-[#141A17]"
+                className="flex min-h-[40px] w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#4B5750] transition-colors hover:bg-[#F7F7F5] hover:text-[#141A17]"
               >
                 <span>{groupLabels[group.id]}</span>
                 <ChevronDown
@@ -266,14 +262,14 @@ export function PublicSidebarDrawer({
                           }}
                           className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                             active
-                              ? 'bg-[#0F3D2E] font-semibold text-white'
-                              : 'font-medium text-[#141A17] hover:bg-[#F7F6F2]'
+                              ? 'bg-[#14532D] font-semibold text-white'
+                              : 'font-medium text-[#141A17] hover:bg-[#F7F7F5]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <Icon
                               className={`h-4 w-4 shrink-0 ${
-                                active ? 'text-white' : 'text-[#0F3D2E]'
+                                active ? 'text-white' : 'text-[#14532D]'
                               }`}
                             />
                             <span className="truncate">{itemLabels[item.id]}</span>
@@ -283,8 +279,8 @@ export function PublicSidebarDrawer({
                             <span
                               className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                                 active
-                                  ? 'bg-white text-[#0F3D2E]'
-                                  : 'bg-[#B91C1C] text-white'
+                                  ? 'bg-[#F28C28] text-[#141A17]'
+                                  : 'bg-[#F28C28] text-[#141A17]'
                               }`}
                             >
                               {badgeCount > 99 ? '99+' : badgeCount}

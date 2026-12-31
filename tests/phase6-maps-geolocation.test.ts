@@ -6,11 +6,15 @@ import {
   CAMEROON_CITY_CENTROIDS,
   clusterPropertiesForMap,
   computeDeterministicPrivacyOffset,
+  detectDuplicateCoordinatePairs,
   detectSuspiciousCoordinates,
   formatApproxDistanceLabel,
+  getQuarterSearchArea,
   isValidCoordinatePair,
   isWithinBoundingBox,
   isWithinCameroonBounds,
+  normalizeGeoText,
+  parseLocationQuery,
   sanitizePublicPropertyLocation,
 } from '../shared/geo/geospatial';
 import {
@@ -376,5 +380,122 @@ describe('Phase 6 Express Geo & Map Endpoints', () => {
       const res = await fetch(`${baseUrl}${ep.path}`, { method: ep.method });
       expect(res.status).toBe(401);
     }
+  });
+
+  it('parses compound quarter queries accent-insensitively with search bounds (Bastos, Yaoundé & Bonamoussadi, Douala)', () => {
+    expect(normalizeGeoText('Yaoundé')).toBe('yaounde');
+    expect(normalizeGeoText('Cité Verte')).toBe('cite verte');
+
+    const bastos = parseLocationQuery('Bastos, Yaoundé');
+    expect(bastos.matchedKind).toBe('neighbourhood');
+    expect(bastos.citySlug).toBe('yaounde');
+    expect(bastos.neighbourhood).toBe('Bastos');
+    expect(bastos.bounds).toBeTruthy();
+    expect(bastos.bounds!.north).toBeGreaterThan(bastos.bounds!.south);
+
+    const bonamoussadi = parseLocationQuery('Bonamoussadi, Douala');
+    expect(bonamoussadi.matchedKind).toBe('neighbourhood');
+    expect(bonamoussadi.citySlug).toBe('douala');
+    expect(bonamoussadi.neighbourhood).toBe('Bonamoussadi');
+    expect(bonamoussadi.bounds).toBeTruthy();
+
+    const area = getQuarterSearchArea('bonamoussadi', 'douala');
+    expect(area?.ref.division).toBe('Wouri');
+    expect(area?.ref.subdivision).toBe('Douala V');
+  });
+
+  it('redacts streetName on approximate public listings and supports verifiedOnly filtering', () => {
+    const privateListing = {
+      ...DEV_PROPERTY_FIXTURES[0],
+      locationVisibility: 'approximate' as const,
+      streetName: 'Rue 1780 Private',
+      streetOrLandmark: 'Gate B',
+      address: 'House 42',
+    };
+    const sanitized = sanitizePublicPropertyLocation(privateListing);
+    expect(sanitized.streetName).toBeNull();
+    expect(sanitized.streetOrLandmark).toBeNull();
+    expect(sanitized.address).toBeNull();
+
+    const verifiedItem = {
+      ...DEV_PROPERTY_FIXTURES[0],
+      id: 'verified-1',
+      propertyVerificationStatus: 'VERIFIED' as const,
+    };
+    const unverifiedItem = {
+      ...DEV_PROPERTY_FIXTURES[1],
+      id: 'unverified-1',
+      propertyVerificationStatus: 'NOT_SUBMITTED' as const,
+      advertiser: DEV_PROPERTY_FIXTURES[1].advertiser
+        ? {
+            ...DEV_PROPERTY_FIXTURES[1].advertiser,
+            verificationStatus: 'unverified' as const,
+            agencyVerificationStatus: null,
+          }
+        : null,
+    };
+    const filtered = filterAndSortProperties([verifiedItem, unverifiedItem], {
+      verifiedOnly: true,
+    });
+    expect(filtered.items.map((i) => i.id)).toContain('verified-1');
+    expect(filtered.items.map((i) => i.id)).not.toContain('unverified-1');
+  });
+
+  it('detects suspicious duplicate coordinate pairs within 35 meters in the same city', () => {
+    const a = {
+      ...DEV_PROPERTY_FIXTURES[0],
+      id: 'dup-a',
+      citySlug: 'douala',
+      latitude: 4.0886,
+      longitude: 9.7361,
+    };
+    const b = {
+      ...DEV_PROPERTY_FIXTURES[1],
+      id: 'dup-b',
+      citySlug: 'douala',
+      latitude: 4.08865,
+      longitude: 9.73612,
+    };
+    const far = {
+      ...DEV_PROPERTY_FIXTURES[2],
+      id: 'far-c',
+      citySlug: 'douala',
+      latitude: 4.0279,
+      longitude: 9.7016,
+    };
+    const groups = detectDuplicateCoordinatePairs([a, b, far], 35);
+    expect(groups.length).toBe(1);
+    expect(groups[0].listings.map((l) => l.id).sort()).toEqual(['dup-a', 'dup-b']);
+  });
+
+  it('serves /api/geo/quarters, compound /api/geo/autocomplete, /api/geo/geocode, and /api/geo/reverse honestly offline', async () => {
+    const compoundRes = await fetch(`${baseUrl}/api/geo/autocomplete?q=${encodeURIComponent('Bonamoussadi, Douala')}`);
+    expect(compoundRes.status).toBe(200);
+    const compoundJson = await compoundRes.json();
+    expect(compoundJson.parsed?.neighbourhood).toBe('Bonamoussadi');
+    expect(compoundJson.parsed?.citySlug).toBe('douala');
+    expect(compoundJson.suggestions.some((s: { neighbourhood?: string; bounds?: unknown }) => s.neighbourhood === 'Bonamoussadi' && Boolean(s.bounds))).toBe(true);
+
+    const quartersRes = await fetch(`${baseUrl}/api/geo/quarters?citySlug=douala`);
+    expect(quartersRes.status).toBe(200);
+    const quartersJson = await quartersRes.json();
+    expect(quartersJson.cities[0].quarters.some((q: { name: string }) => q.name === 'Bonamoussadi')).toBe(true);
+
+    const geoRes = await fetch(`${baseUrl}/api/geo/geocode?city=Douala&citySlug=douala&neighbourhood=Bonamoussadi&street=Rue+123`);
+    expect(geoRes.status).toBe(200);
+    const geoJson = await geoRes.json();
+    expect(geoJson.found).toBe(true);
+    expect(geoJson.precision).toBe('quarter');
+    expect(geoJson.source).toBe('reference');
+
+    const badRevRes = await fetch(`${baseUrl}/api/geo/reverse?lat=0&lng=0`);
+    expect(badRevRes.status).toBe(400);
+
+    const revRes = await fetch(`${baseUrl}/api/geo/reverse?lat=4.0886&lng=9.7361`);
+    expect(revRes.status).toBe(200);
+    const revJson = await revRes.json();
+    expect(revJson.found).toBe(true);
+    expect(revJson.neighbourhood).toBe('Bonamoussadi');
+    expect(revJson.streetName).toBeNull();
   });
 });

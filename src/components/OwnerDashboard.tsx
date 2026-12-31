@@ -26,6 +26,7 @@ import {
 import { OperatorGuesthouseManager } from './OperatorGuesthouseManager';
 import { VerificationCentre } from './VerificationCentre';
 import { TrustBadgeBar } from './TrustBadgeBar';
+import { RentcamSectionLoader } from './brand/RentcamLoader';
 import { formatMinorUnitsMoney } from '../../shared/constants/cameroon';
 import {
   DOCUMENT_TYPE_META,
@@ -426,15 +427,15 @@ export function OwnerDashboard({
 
   if (!session) {
     return (
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center">
+      <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center">
         <h2 className="font-display text-xl font-bold text-[#141A17]">{t.owner.dashboardTitle}</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#4F5B54]">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#4B5750]">
           Sign in to create property listings, save drafts, track administrator approvals, and manage agency properties.
         </p>
         <button
           type="button"
           onClick={onStartNewListing}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843]"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
         >
           <Plus className="h-4 w-4" />
           <span>{t.owner.listYourProperty}</span>
@@ -446,16 +447,16 @@ export function OwnerDashboard({
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
         <div>
           <h2 className="font-display text-xl font-bold text-[#141A17]">{t.owner.dashboardTitle}</h2>
-          <p className="mt-1 text-sm text-[#4F5B54]">{t.owner.dashboardSubtitle}</p>
+          <p className="mt-1 text-sm text-[#4B5750]">{t.owner.dashboardSubtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {agencies.length > 0 && (
-            <div className="flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-[#0F3D2E]" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs">
+              <Building2 className="h-3.5 w-3.5 text-[#14532D]" />
               <select
                 value={selectedAgencyId}
                 onChange={(e) => setSelectedAgencyId(e.target.value)}
@@ -474,12 +475,12 @@ export function OwnerDashboard({
           <button
             type="button"
             onClick={() => setShowNotifications((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17]"
           >
-            <Bell className="h-3.5 w-3.5 text-[#0F3D2E]" />
+            <Bell className="h-3.5 w-3.5 text-[#14532D]" />
             <span>Notifications</span>
             {unreadCount > 0 && (
-              <span className="rounded bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] text-white">
+              <span className="rounded bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] text-white">
                 {unreadCount}
               </span>
             )}
@@ -488,7 +489,7 @@ export function OwnerDashboard({
           <button
             type="button"
             onClick={onStartNewListing}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224]"
           >
             <Plus className="h-4 w-4" />
             <span>{t.owner.listYourProperty}</span>
@@ -497,14 +498,14 @@ export function OwnerDashboard({
       </div>
 
       {/* Workspace Mode Switch: Listings Portfolio, Seller Transactions & Hospitality */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white p-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E4DF] bg-white p-2">
         <button
           type="button"
           onClick={() => setWorkspaceMode('listings')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'listings'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <Building2 className="h-3.5 w-3.5" />
@@ -515,8 +516,8 @@ export function OwnerDashboard({
           onClick={() => setWorkspaceMode('offers')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'offers'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <Gavel className="h-3.5 w-3.5" />
@@ -529,8 +530,8 @@ export function OwnerDashboard({
           onClick={() => setWorkspaceMode('viewings')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'viewings'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <Calendar className="h-3.5 w-3.5" />
@@ -543,8 +544,8 @@ export function OwnerDashboard({
           onClick={() => setWorkspaceMode('messages')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'messages'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <MessageSquare className="h-3.5 w-3.5" />
@@ -557,8 +558,8 @@ export function OwnerDashboard({
           onClick={() => setWorkspaceMode('hospitality')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'hospitality'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <Hotel className="h-3.5 w-3.5" />
@@ -569,8 +570,8 @@ export function OwnerDashboard({
           onClick={() => setWorkspaceMode('verification')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             workspaceMode === 'verification'
-              ? 'bg-[#0F3D2E] text-white'
-              : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+              ? 'bg-[#14532D] text-white'
+              : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5" />
@@ -579,7 +580,7 @@ export function OwnerDashboard({
       </div>
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3.5 text-xs font-semibold text-[#0F3D2E]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3.5 text-xs font-semibold text-[#14532D]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -603,7 +604,7 @@ export function OwnerDashboard({
         <OperatorGuesthouseManager language={language} session={session} />
       ) : workspaceMode === 'messages' ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="space-y-2 rounded-xl border border-[#E2DFD7] bg-white p-4 lg:col-span-5">
+          <div className="space-y-2 rounded-xl border border-[#E2E4DF] bg-white p-4 lg:col-span-5">
             <div className="flex items-center justify-between pb-2">
               <h3 className="font-display text-sm font-bold text-[#141A17]">
                 {language === 'fr' ? 'Fils de discussion' : 'Buyer & Tenant Threads'}
@@ -611,55 +612,55 @@ export function OwnerDashboard({
               <button
                 type="button"
                 onClick={loadDashboard}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F3D2E]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#14532D]"
               >
                 <RefreshCw className="h-3 w-3" /> Refresh
               </button>
             </div>
             {conversations.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#4F5B54]">
+              <p className="py-6 text-center text-xs text-[#4B5750]">
                 No buyer or tenant conversations yet.
               </p>
             ) : (
-              <div className="divide-y divide-[#EFECE6]">
+              <div className="divide-y divide-[#EFEFEA]">
                 {conversations.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => openThread(c)}
                     className={`w-full rounded-lg p-3 text-left transition-colors ${
-                      selectedConv?.id === c.id ? 'bg-[#EEF5F1]' : 'hover:bg-[#F7F6F2]'
+                      selectedConv?.id === c.id ? 'bg-[#ECF5EF]' : 'hover:bg-[#F7F7F5]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-xs font-bold text-[#141A17]">{c.propertyTitle}</span>
                       {c.sellerUnreadCount > 0 && (
-                        <span className="rounded bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] text-white">
+                        <span className="rounded bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] text-white">
                           {c.sellerUnreadCount}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-[#0F3D2E]">
+                    <p className="mt-0.5 text-[11px] font-medium text-[#14532D]">
                       {c.buyerName} · {c.enquiryType.replace(/_/g, ' ')}
                     </p>
-                    <p className="mt-1 truncate text-xs text-[#4F5B54]">{c.lastMessagePreview}</p>
+                    <p className="mt-1 truncate text-xs text-[#4B5750]">{c.lastMessagePreview}</p>
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="flex min-h-[380px] flex-col justify-between rounded-xl border border-[#E2DFD7] bg-white p-4 lg:col-span-7">
+          <div className="flex min-h-[380px] flex-col justify-between rounded-xl border border-[#E2E4DF] bg-white p-4 lg:col-span-7">
             {!selectedConv ? (
-              <div className="my-auto text-center text-xs text-[#4F5B54]">
+              <div className="my-auto text-center text-xs text-[#4B5750]">
                 Select a conversation thread on the left to read enquiries and reply.
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE6] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEFEA] pb-3">
                   <div>
                     <p className="font-display text-sm font-bold text-[#141A17]">{selectedConv.propertyTitle}</p>
-                    <p className="text-xs text-[#4F5B54]">
+                    <p className="text-xs text-[#4B5750]">
                       Enquirer: {selectedConv.buyerName} · {selectedConv.propertyCity} ·{' '}
                       {formatMinorUnitsMoney(selectedConv.propertyPriceMinorUnits, 'XAF', language)}
                     </p>
@@ -668,7 +669,7 @@ export function OwnerDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenFullMessaging(selectedConv.id)}
-                      className="rounded-lg border border-[#0F3D2E]/35 bg-[#EEF5F1] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F3D2E] hover:bg-[#E0EFE8]"
+                      className="rounded-lg border border-[#14532D]/35 bg-[#ECF5EF] px-2.5 py-1.5 text-[11px] font-semibold text-[#14532D] hover:bg-[#E0EFE8]"
                     >
                       {language === 'fr' ? 'Messagerie temps reel' : 'Open Full Messenger'}
                     </button>
@@ -683,8 +684,8 @@ export function OwnerDashboard({
                         key={m.id}
                         className={`max-w-[85%] rounded-lg p-3 text-xs ${
                           isSelf
-                            ? 'ml-auto bg-[#0F3D2E] text-white'
-                            : 'border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                            ? 'ml-auto bg-[#14532D] text-white'
+                            : 'border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                         }`}
                       >
                         <p className="whitespace-pre-line">{m.body}</p>
@@ -696,18 +697,18 @@ export function OwnerDashboard({
                   })}
                 </div>
 
-                <form onSubmit={handleSendReply} className="flex gap-2 border-t border-[#EFECE6] pt-3">
+                <form onSubmit={handleSendReply} className="flex gap-2 border-t border-[#EFEFEA] pt-3">
                   <input
                     type="text"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder={language === 'fr' ? 'Votre réponse à l’acheteur...' : 'Reply to buyer/tenant...'}
-                    className="flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                    className="flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                   />
                   <button
                     type="submit"
                     disabled={sendingReply || !replyText.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>{language === 'fr' ? 'Envoyer' : 'Send'}</span>
@@ -718,40 +719,40 @@ export function OwnerDashboard({
           </div>
         </div>
       ) : workspaceMode === 'viewings' ? (
-        <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+        <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-lg font-bold text-[#141A17]">
                 {language === 'fr' ? 'Demandes de visites (Heure du Cameroun)' : 'Property Viewing Appointments (Africa/Douala)'}
               </h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Accept, suggest an alternate time, confirm, or decline buyer viewing requests. Confirmed slots block double-booking automatically.
               </p>
             </div>
             <button
               type="button"
               onClick={loadDashboard}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
 
           {viewings.filter((v) => v.sellerUserId === session.user.id || Boolean(v.agencyId)).length === 0 ? (
-            <p className="text-sm text-[#4F5B54]">No viewing requests received yet.</p>
+            <p className="text-sm text-[#4B5750]">No viewing requests received yet.</p>
           ) : (
             <div className="space-y-3">
               {viewings
                 .filter((v) => v.sellerUserId === session.user.id || Boolean(v.agencyId))
                 .map((v) => (
-                  <div key={v.id} className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-3">
+                  <div key={v.id} className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-mono text-[11px] uppercase text-[#0F3D2E]">
+                        <p className="font-mono text-[11px] uppercase text-[#14532D]">
                           {v.status} · {v.timezone}
                         </p>
                         <h4 className="font-display text-base font-bold text-[#141A17]">{v.propertyTitle}</h4>
-                        <p className="text-xs text-[#4F5B54]">
+                        <p className="text-xs text-[#4B5750]">
                           Buyer: <strong>{v.buyerName}</strong> · Requested slot: {v.preferredDate} at {v.preferredTime} ({formatDoualaDateTime(v.scheduledStartAt, language)})
                         </p>
                         {v.proposedAlternateDate && (
@@ -759,22 +760,22 @@ export function OwnerDashboard({
                             Proposed alternate: {v.proposedAlternateDate} at {v.proposedAlternateTime}
                           </p>
                         )}
-                        {v.meetingNotes && <p className="mt-1 text-xs text-[#4F5B54]">Buyer note: {v.meetingNotes}</p>}
+                        {v.meetingNotes && <p className="mt-1 text-xs text-[#4B5750]">Buyer note: {v.meetingNotes}</p>}
                       </div>
                     </div>
 
                     {rescheduleViewingId === v.id ? (
-                      <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#E2DFD7] bg-white p-3 sm:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#E2E4DF] bg-white p-3 sm:grid-cols-4">
                         <input
                           type="date"
                           value={altDate}
                           onChange={(e) => setAltDate(e.target.value)}
-                          className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                          className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                         />
                         <select
                           value={altTime}
                           onChange={(e) => setAltTime(e.target.value)}
-                          className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                          className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                         >
                           {['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'].map((slot) => (
                             <option key={slot} value={slot}>{slot}</option>
@@ -785,7 +786,7 @@ export function OwnerDashboard({
                           value={viewingNoteInput}
                           onChange={(e) => setViewingNoteInput(e.target.value)}
                           placeholder="Reason / meeting point..."
-                          className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                          className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                         />
                         <div className="flex gap-1.5">
                           <button
@@ -797,14 +798,14 @@ export function OwnerDashboard({
                                 notes: viewingNoteInput.trim() || undefined,
                               })
                             }
-                            className="rounded-md bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                            className="rounded-md bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             Send Slot
                           </button>
                           <button
                             type="button"
                             onClick={() => setRescheduleViewingId(null)}
-                            className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                            className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                           >
                             Close
                           </button>
@@ -817,7 +818,7 @@ export function OwnerDashboard({
                             <button
                               type="button"
                               onClick={() => handleViewingResponse(v.id, 'accept')}
-                              className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                              className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                             >
                               Accept Slot
                             </button>
@@ -827,7 +828,7 @@ export function OwnerDashboard({
                                 setRescheduleViewingId(v.id);
                                 setAltDate(v.preferredDate);
                               }}
-                              className="rounded-lg border border-[#0F3D2E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                              className="rounded-lg border border-[#14532D] bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                             >
                               Suggest Alternate Time
                             </button>
@@ -848,7 +849,7 @@ export function OwnerDashboard({
                           <button
                             type="button"
                             onClick={() => handleViewingResponse(v.id, 'confirm')}
-                            className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                            className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             Confirm Attendance
                           </button>
@@ -861,7 +862,7 @@ export function OwnerDashboard({
                                 notes: 'Cancelled by seller/agency.',
                               })
                             }
-                            className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                            className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                           >
                             Cancel
                           </button>
@@ -874,42 +875,42 @@ export function OwnerDashboard({
           )}
         </div>
       ) : workspaceMode === 'offers' ? (
-        <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+        <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-lg font-bold text-[#141A17]">
                 {language === 'fr' ? 'Offres d’achat reçues' : 'Incoming Purchase Offers & Counter-Offers'}
               </h3>
-              <p className="mt-0.5 text-xs text-[#4F5B54]">
+              <p className="mt-0.5 text-xs text-[#4B5750]">
                 {language === 'fr' ? LEGAL_DISCLAIMER_FR : LEGAL_DISCLAIMER_EN}
               </p>
             </div>
             <button
               type="button"
               onClick={loadDashboard}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
 
           {offers.filter((o) => o.sellerUserId === session.user.id || Boolean(o.agencyId)).length === 0 ? (
-            <p className="text-sm text-[#4F5B54]">No purchase offers received yet.</p>
+            <p className="text-sm text-[#4B5750]">No purchase offers received yet.</p>
           ) : (
             <div className="space-y-4">
               {offers
                 .filter((o) => o.sellerUserId === session.user.id || Boolean(o.agencyId))
                 .map((offer) => (
-                  <div key={offer.id} className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-3">
+                  <div key={offer.id} className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-mono text-[11px] font-semibold uppercase text-[#0F3D2E]">
+                        <p className="font-mono text-[11px] font-semibold uppercase text-[#14532D]">
                           {offer.status} · {offer.propertyCategorySlug}
                         </p>
                         <h4 className="font-display text-base font-bold text-[#141A17]">
                           {offer.propertyTitle}
                         </h4>
-                        <p className="text-xs text-[#4F5B54]">
+                        <p className="text-xs text-[#4B5750]">
                           Buyer: <strong>{offer.buyerName}</strong> · Asking:{' '}
                           <span className="font-mono">
                             {formatMinorUnitsMoney(offer.propertyAskingPriceMinorUnits, offer.currency, language)}
@@ -917,8 +918,8 @@ export function OwnerDashboard({
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[11px] text-[#4F5B54]">Offered Amount</p>
-                        <p className="font-mono text-base font-bold text-[#0F3D2E]">
+                        <p className="text-[11px] text-[#4B5750]">Offered Amount</p>
+                        <p className="font-mono text-base font-bold text-[#14532D]">
                           {formatMinorUnitsMoney(offer.offerAmountMinorUnits, offer.currency, language)}
                         </p>
                         {offer.counterAmountMinorUnits !== null && (
@@ -930,18 +931,18 @@ export function OwnerDashboard({
                     </div>
 
                     {offer.message && (
-                      <p className="rounded-lg border border-[#E2DFD7] bg-white p-2.5 text-xs text-[#4F5B54]">
+                      <p className="rounded-lg border border-[#E2E4DF] bg-white p-2.5 text-xs text-[#4B5750]">
                         <strong>Buyer message:</strong> {offer.message}
                         {offer.financingNote ? ` · Financing: ${offer.financingNote}` : ''}
                       </p>
                     )}
 
                     {offer.history.length > 0 && (
-                      <div className="rounded-lg border border-[#E2DFD7] bg-white p-3">
+                      <div className="rounded-lg border border-[#E2E4DF] bg-white p-3">
                         <p className="text-[11px] font-semibold text-[#141A17]">Immutable Offer History</p>
                         <ul className="mt-1.5 space-y-1">
                           {offer.history.map((h) => (
-                            <li key={h.id} className="font-mono text-[11px] text-[#4F5B54]">
+                            <li key={h.id} className="font-mono text-[11px] text-[#4B5750]">
                               {formatDoualaDateTime(h.createdAt, language)} · {h.actorRole} → {h.toStatus} (
                               {formatMinorUnitsMoney(h.amountMinorUnits, offer.currency, language)})
                               {h.notes ? ` — ${h.notes}` : ''}
@@ -953,7 +954,7 @@ export function OwnerDashboard({
 
                     {offer.status === 'PENDING' && (
                       counterOfferId === offer.id ? (
-                        <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#E2DFD7] bg-white p-3 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#E2E4DF] bg-white p-3 sm:grid-cols-3">
                           <input
                             type="number"
                             min={1000}
@@ -961,14 +962,14 @@ export function OwnerDashboard({
                             value={counterAmountInput}
                             onChange={(e) => setCounterAmountInput(e.target.value)}
                             placeholder="Counter amount (integer XAF)"
-                            className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 font-mono text-xs"
+                            className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 font-mono text-xs"
                           />
                           <input
                             type="text"
                             value={counterNoteInput}
                             onChange={(e) => setCounterNoteInput(e.target.value)}
                             placeholder="Optional terms note..."
-                            className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                            className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                           />
                           <div className="flex gap-1.5">
                             <button
@@ -984,14 +985,14 @@ export function OwnerDashboard({
                                   message: counterNoteInput.trim() || undefined,
                                 });
                               }}
-                              className="rounded-md bg-[#B68D40] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                              className="rounded-md bg-[#F28C28] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
                             >
                               Send Counter
                             </button>
                             <button
                               type="button"
                               onClick={() => setCounterOfferId(null)}
-                              className="rounded-md border border-[#E2DFD7] px-2.5 py-1.5 text-xs"
+                              className="rounded-md border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
                             >
                               Cancel
                             </button>
@@ -1002,7 +1003,7 @@ export function OwnerDashboard({
                           <button
                             type="button"
                             onClick={() => handleOfferResponse(offer.id, 'accept')}
-                            className="rounded-lg bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white"
+                            className="rounded-lg bg-[#14532D] px-3.5 py-1.5 text-xs font-semibold text-white"
                           >
                             Accept Offer (Marks Under Offer)
                           </button>
@@ -1012,7 +1013,7 @@ export function OwnerDashboard({
                               setCounterOfferId(offer.id);
                               setCounterAmountInput(String(offer.propertyAskingPriceMinorUnits));
                             }}
-                            className="rounded-lg border border-[#B68D40] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141A17]"
+                            className="rounded-lg border border-[#F28C28] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141A17]"
                           >
                             Counter-Offer
                           </button>
@@ -1048,8 +1049,8 @@ export function OwnerDashboard({
           { label: t.owner.unavailable, value: stats?.unavailable ?? 0 },
           { label: t.owner.enquiries, value: stats?.totalEnquiries ?? 0 },
         ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-            <p className="text-[11px] font-medium text-[#4F5B54]">{kpi.label}</p>
+          <div key={kpi.label} className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+            <p className="text-[11px] font-medium text-[#4B5750]">{kpi.label}</p>
             <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#141A17]">
               {loading ? '—' : kpi.value}
             </p>
@@ -1059,7 +1060,7 @@ export function OwnerDashboard({
 
       {/* Notifications Drawer */}
       {showNotifications && (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-5">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base font-semibold text-[#141A17]">
               Listing Status Notifications
@@ -1067,24 +1068,24 @@ export function OwnerDashboard({
             <button
               type="button"
               onClick={loadDashboard}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F3D2E]"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#14532D]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
           {notifications.length === 0 ? (
-            <p className="mt-2 text-xs text-[#4F5B54]">
+            <p className="mt-2 text-xs text-[#4B5750]">
               No listing status notifications recorded yet.
             </p>
           ) : (
-            <div className="mt-3 divide-y divide-[#EFECE6]">
+            <div className="mt-3 divide-y divide-[#EFEFEA]">
               {notifications.map((n) => (
                 <div key={n.id} className="flex items-start justify-between gap-4 py-3">
                   <div>
                     <p className="text-xs font-semibold text-[#141A17]">
                       {language === 'fr' ? n.titleFr : n.titleEn}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#4F5B54]">
+                    <p className="mt-0.5 text-xs text-[#4B5750]">
                       {language === 'fr' ? n.bodyFr : n.bodyEn}
                     </p>
                     <p className="mt-1 font-mono text-[10px] text-[#78837C]">
@@ -1095,7 +1096,7 @@ export function OwnerDashboard({
                     <button
                       type="button"
                       onClick={() => handleMarkNotifRead(n.id)}
-                      className="shrink-0 rounded border border-[#E2DFD7] px-2.5 py-1 text-[11px] font-semibold text-[#0F3D2E]"
+                      className="shrink-0 rounded border border-[#E2E4DF] px-2.5 py-1 text-[11px] font-semibold text-[#14532D]"
                     >
                       Mark read
                     </button>
@@ -1109,7 +1110,7 @@ export function OwnerDashboard({
 
       {/* Resumable Wizard Drafts */}
       {(activeTab === 'all' || activeTab === 'drafts') && drafts.filter((d) => !d.propertyId).length > 0 && (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-5">
           <h3 className="font-display text-sm font-bold text-[#141A17]">
             Saved Wizard Drafts (Resume Later)
           </h3>
@@ -1119,16 +1120,16 @@ export function OwnerDashboard({
               .map((d) => (
                 <div
                   key={d.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 shrink-0 text-[#0F3D2E]" />
+                      <FileText className="h-4 w-4 shrink-0 text-[#14532D]" />
                       <p className="truncate text-sm font-semibold text-[#141A17]">
                         {d.titlePreview || 'Untitled draft'}
                       </p>
                     </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#4F5B54]">
+                    <p className="mt-0.5 font-mono text-[11px] text-[#4B5750]">
                       Step {d.wizardStep}/9 · {d.categorySlug || 'Unselected'}
                     </p>
                   </div>
@@ -1136,7 +1137,7 @@ export function OwnerDashboard({
                     <button
                       type="button"
                       onClick={() => onResumeDraft(d)}
-                      className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       {t.owner.resumeDraft}
                     </button>
@@ -1156,7 +1157,7 @@ export function OwnerDashboard({
       )}
 
       {/* 6 Status Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2DFD7] bg-white p-2">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E4DF] bg-white p-2">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -1164,8 +1165,8 @@ export function OwnerDashboard({
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'bg-[#0F3D2E] text-white'
-                : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+                ? 'bg-[#14532D] text-white'
+                : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
             }`}
           >
             {language === 'fr' ? tab.labelFr : tab.labelEn}
@@ -1175,12 +1176,12 @@ export function OwnerDashboard({
 
       {/* Property List */}
       {filteredListings.length === 0 ? (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-10 text-center">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-10 text-center">
           <p className="text-sm font-semibold text-[#141A17]">{t.owner.noListings}</p>
           <button
             type="button"
             onClick={onStartNewListing}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white"
           >
             <Plus className="h-4 w-4" />
             <span>{t.owner.listYourProperty}</span>
@@ -1201,9 +1202,9 @@ export function OwnerDashboard({
             return (
               <div
                 key={item.id}
-                className="flex flex-col gap-4 rounded-xl border border-[#E2DFD7] bg-white p-5 md:flex-row"
+                className="flex flex-col gap-4 rounded-xl border border-[#E2E4DF] bg-white p-5 md:flex-row"
               >
-                <div className="h-36 w-full shrink-0 overflow-hidden rounded-lg border border-[#E2DFD7] md:w-52">
+                <div className="h-36 w-full shrink-0 overflow-hidden rounded-lg border border-[#E2E4DF] md:w-52">
                   <PropertyPhoto
                     src={cover}
                     alt={item.title}
@@ -1217,7 +1218,7 @@ export function OwnerDashboard({
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-wide text-[#4F5B54]">
+                      <p className="font-mono text-[11px] uppercase tracking-wide text-[#4B5750]">
                         {language === 'fr' ? meta.labelFr : meta.labelEn}
                         {item.availabilityStatus !== 'available' ? ` · ${item.availabilityStatus}` : ''}
                         {item.agencyId && itemAgency ? ` · ${itemAgency.name}` : ''}
@@ -1225,7 +1226,7 @@ export function OwnerDashboard({
                       <h4 className="font-display text-base font-bold text-[#141A17]">
                         {item.title}
                       </h4>
-                      <p className="text-xs text-[#4F5B54]">
+                      <p className="text-xs text-[#4B5750]">
                         {item.neighbourhood ? `${item.neighbourhood}, ` : ''}
                         {item.cityName} · {item.categorySlug} · {item.enquiriesCount ?? 0} enquiries
                         {item.propertyVerificationStatus && item.propertyVerificationStatus !== 'NOT_SUBMITTED'
@@ -1237,7 +1238,7 @@ export function OwnerDashboard({
                       </div>
                     </div>
 
-                    <p className="font-mono text-sm font-bold tabular-nums text-[#0F3D2E]">
+                    <p className="font-mono text-sm font-bold tabular-nums text-[#14532D]">
                       {formatMinorUnitsMoney(item.priceMinorUnits, item.currency, language)}
                       {item.rentalPeriod ? ` / ${item.rentalPeriod}` : ''}
                     </p>
@@ -1255,13 +1256,13 @@ export function OwnerDashboard({
                   {/* Agency Responsible Agent Assignment */}
                   {item.agencyId && itemAgency?.canAssignAgents && (
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-[#4F5B54]">{t.owner.assignAgent}:</span>
+                      <span className="text-[#4B5750]">{t.owner.assignAgent}:</span>
                       <select
                         value={item.assignedAgentUserId ?? ''}
                         onChange={(e) =>
                           handlePropertyAction(item, 'assign_agent', e.target.value || null)
                         }
-                        className="rounded-md border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs"
+                        className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs"
                       >
                         <option value="">Unassigned</option>
                         {itemAgency.members.map((m) => (
@@ -1279,7 +1280,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => onInspectProperty(item)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
                       >
                         <Eye className="h-3.5 w-3.5" /> View
                       </button>
@@ -1289,7 +1290,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => onEditListing(item)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#14532D] bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                       >
                         <Edit3 className="h-3.5 w-3.5" /> Edit
                       </button>
@@ -1299,7 +1300,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'resubmit')}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> {t.owner.resubmit}
                       </button>
@@ -1309,7 +1310,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'mark_unavailable')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                       >
                         <EyeOff className="h-3.5 w-3.5" /> {t.owner.markUnavailable}
                       </button>
@@ -1319,7 +1320,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'mark_available')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E]/40 bg-[#EEF5F1] px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#14532D]/40 bg-[#ECF5EF] px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                       >
                         <Eye className="h-3.5 w-3.5" /> {t.owner.markAvailable}
                       </button>
@@ -1329,7 +1330,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'duplicate')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
                       >
                         <Copy className="h-3.5 w-3.5" /> {t.owner.duplicate}
                       </button>
@@ -1339,7 +1340,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'mark_under_offer')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#B68D40] bg-[#FEF9EE] px-3 py-1.5 text-xs font-semibold text-[#92400E]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#F28C28] bg-[#FEF9EE] px-3 py-1.5 text-xs font-semibold text-[#92400E]"
                       >
                         {language === 'fr' ? 'Marquer sous offre' : 'Mark Under Offer'}
                       </button>
@@ -1349,7 +1350,7 @@ export function OwnerDashboard({
                       <button
                         type="button"
                         onClick={() => handlePropertyAction(item, 'reopen_available')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E]/40 bg-[#EEF5F1] px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#14532D]/40 bg-[#ECF5EF] px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                       >
                         {language === 'fr' ? 'Remettre disponible' : 'Reopen Available'}
                       </button>
@@ -1368,7 +1369,7 @@ export function OwnerDashboard({
                     <button
                       type="button"
                       onClick={() => togglePropertyDocuments(item.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       <span>
@@ -1382,7 +1383,7 @@ export function OwnerDashboard({
                         <button
                           type="button"
                           onClick={() => handleRequestPropertyDocVerification(item)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E]/35 bg-[#EEF5F1] px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#14532D]/35 bg-[#ECF5EF] px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
                           <span>
@@ -1431,7 +1432,7 @@ export function OwnerDashboard({
                         <button
                           type="button"
                           onClick={() => setConfirmSoldPropertyId(null)}
-                          className="rounded-md border border-[#E2DFD7] bg-white px-3 py-1.5 font-semibold text-[#141A17]"
+                          className="rounded-md border border-[#E2E4DF] bg-white px-3 py-1.5 font-semibold text-[#141A17]"
                         >
                           Cancel
                         </button>
@@ -1440,14 +1441,14 @@ export function OwnerDashboard({
                   )}
 
                   {expandedDocsPropertyId === item.id && (
-                    <div className="mt-3 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs space-y-2">
+                    <div className="mt-3 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs space-y-2">
                       <p className="font-semibold text-[#141A17]">
                         Private Supporting Documents (Admin & Owner Access Only)
                       </p>
                       {docsLoadingId === item.id ? (
-                        <p className="text-[#4F5B54]">Loading private documents...</p>
+                        <RentcamSectionLoader label="Loading private documents…" compact />
                       ) : (docsByProperty[item.id] ?? []).length === 0 ? (
-                        <p className="text-[#4F5B54]">
+                        <p className="text-[#4B5750]">
                           No private documents uploaded yet. Edit the listing (Step 7) to upload title scans or site plans securely.
                         </p>
                       ) : (
@@ -1455,11 +1456,11 @@ export function OwnerDashboard({
                           {(docsByProperty[item.id] ?? []).map((doc) => (
                             <div
                               key={doc.id}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E2DFD7] bg-white px-3 py-2"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E2E4DF] bg-white px-3 py-2"
                             >
                               <div>
                                 <p className="font-semibold text-[#141A17]">{doc.title}</p>
-                                <p className="text-[11px] text-[#4F5B54]">
+                                <p className="text-[11px] text-[#4B5750]">
                                   {DOCUMENT_TYPE_META[doc.documentType]?.labelEn ?? doc.documentType} · Status:{' '}
                                   <span className="font-mono">{doc.reviewStatus}</span>
                                 </p>
@@ -1469,7 +1470,7 @@ export function OwnerDashboard({
                                   href={doc.signedUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="rounded-md border border-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-[#0F3D2E]"
+                                  className="rounded-md border border-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-[#14532D]"
                                 >
                                   Open Signed Copy
                                 </a>

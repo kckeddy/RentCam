@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { SupportedLanguage } from '../../shared/types/domain';
 import type { MarketplaceCategorySlug, PropertyImage } from '../../shared/types/marketplace';
 import { CATEGORY_SLUG_FALLBACK_LABEL } from '../constants/visualAssets';
+import { RentcamSymbolMark } from './brand/RentcamBrand';
 
 const SLUG_ICONS: Record<MarketplaceCategorySlug, typeof Home> = {
   'residential-rent': Home,
@@ -41,19 +42,23 @@ export function PropertyFallbackPlate({
   const label = CATEGORY_SLUG_FALLBACK_LABEL[categorySlug]?.[language] ?? categorySlug;
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0F3D2E] via-[#134B39] to-[#0B2C21] p-4 text-center text-white">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10">
-        <Icon className="h-5 w-5 text-[#E5D3A8]" />
+    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#14532D] via-[#114626] to-[#0C331C] p-4 text-center text-white">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
+        {compact ? (
+          <Icon className="h-5 w-5 text-[#F28C28]" />
+        ) : (
+          <RentcamSymbolMark size={30} tone="dark" />
+        )}
       </div>
       {!compact && (
         <>
-          <span className="mt-2 font-mono text-[10px] tracking-[0.2em] text-[#E5D3A8]">
+          <span className="mt-2.5 font-mono text-[10px] tracking-[0.18em] text-[#F28C28]">
             RENTCAM · {label.toUpperCase()}
           </span>
           <span className="mt-1 text-sm font-semibold capitalize text-white">
             {propertyType.replace(/_/g, ' ')}
           </span>
-          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#DCE7E2]/80">
+          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/80">
             <ImageOff className="h-3 w-3" />
             {language === 'fr' ? 'Aucune photo soumise par l’annonceur' : 'No owner photos uploaded yet'}
           </span>
@@ -102,11 +107,11 @@ export function PropertyPhoto({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#EFECE6]">
+    <div className="relative h-full w-full overflow-hidden bg-[#EFEFEA]">
       {!loaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-r from-[#EFECE6] via-[#E5E1D8] to-[#EFECE6]"
+          className="absolute inset-0 rentcam-shimmer"
         />
       )}
       <img
@@ -161,7 +166,7 @@ export function PropertyDetailGallery({
 
   if (images.length === 0) {
     return (
-      <div className="mt-4 h-64 overflow-hidden rounded-2xl border border-[#E2DFD7]">
+      <div className="mt-4 h-64 overflow-hidden rounded-2xl border border-[#E2E4DF]">
         <PropertyFallbackPlate
           categorySlug={categorySlug}
           propertyType={propertyType}
@@ -175,12 +180,12 @@ export function PropertyDetailGallery({
     <>
       <div className="mt-4 space-y-3">
         {/* Hero Image Container */}
-        <div className="group relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#EFECE6]">
+        <div className="group relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[#E2E4DF] bg-[#EFEFEA]">
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label={language === 'fr' ? 'Agrandir la galerie photo' : 'Open full screen gallery'}
-            className="block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-[#0F3D2E]"
+            className="block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-[#14532D]"
           >
             <PropertyPhoto
               src={activeImage?.publicUrl ?? activeImage?.storagePath}
@@ -247,7 +252,7 @@ export function PropertyDetailGallery({
                   aria-label={`Photo ${idx + 1}`}
                   className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
                     active
-                      ? 'border-[#0F3D2E] ring-2 ring-[#0F3D2E]/20'
+                      ? 'border-[#14532D] ring-2 ring-[#14532D]/20'
                       : 'border-transparent opacity-75 hover:opacity-100'
                   }`}
                 >

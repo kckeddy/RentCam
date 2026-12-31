@@ -6,12 +6,32 @@
     --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Official RENTCAM Brand Tokens — The Connected Home */
+    --rentcam-green: #14532D;
+    --rentcam-green-hover: #0F4224;
+    --rentcam-green-soft: #ECF5EF;
+    --rentcam-orange: #F28C28;
+    --rentcam-orange-hover: #DC7818;
+    --rentcam-orange-soft: #FFF5EB;
+    --rentcam-white: #FFFFFF;
+    --rentcam-canvas: #F7F7F5;
+    --rentcam-surface-muted: #EFEFEA;
+    --rentcam-border: #E2E4DF;
+    --rentcam-ink: #141A17;
+    --rentcam-muted: #4B5750;
+
+    /* Shared UI Motion & Radii */
+    --rentcam-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --rentcam-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --rentcam-duration-fast: 150ms;
+    --rentcam-duration-base: 220ms;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #F7F6F2;
-    color: #141A17;
+    background-color: var(--rentcam-white);
+    color: var(--rentcam-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -23,6 +43,384 @@
   .font-mono, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Crisp accessible keyboard focus across controls */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--rentcam-orange);
+    outline-offset: 2px;
+  }
+}
+
+/* Lightweight GPU compositor-only animations & micro-interactions */
+@keyframes rentcam-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rentcam-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes rentcam-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rentcam-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rentcam-drawer-in {
+  from {
+    opacity: 0.9;
+    transform: translate3d(-12px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rentcam-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rentcam-stat-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-pin-in {
+  from {
+    opacity: 0;
+    transform: scale(0.72) translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-field-error {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  75% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+@keyframes rentcam-hairline-indeterminate {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(40%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0) scaleX(0.45);
+  }
+}
+
+/* Branded Startup Screen Entrance Sequence (steps 1–6) */
+@keyframes rentcam-startup-bg {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rentcam-startup-symbol {
+  from {
+    opacity: 0;
+    transform: scale(0.84) translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-startup-wordmark {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-startup-tagline {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-startup-loader {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-startup-rovan {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rentcam-startup-progress-sweep {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.42);
+  }
+  55% {
+    transform: translate3d(55%, 0, 0) scaleX(0.68);
+  }
+  100% {
+    transform: translate3d(230%, 0, 0) scaleX(0.38);
+  }
+}
+
+@layer utilities {
+  .rentcam-spin {
+    animation: rentcam-spin 0.8s linear infinite;
+    will-change: transform;
+  }
+
+  .rentcam-shimmer {
+    background-color: #EFEFEA;
+    background-image: linear-gradient(
+      90deg,
+      rgba(239, 239, 234, 0.94) 0%,
+      rgba(255, 255, 255, 0.88) 50%,
+      rgba(239, 239, 234, 0.94) 100%
+    );
+    background-size: 200% 100%;
+    animation: rentcam-shimmer 1.35s ease-in-out infinite;
+  }
+
+  .rentcam-fade-in {
+    animation: rentcam-fade-in var(--rentcam-duration-base) var(--rentcam-ease-out) both;
+  }
+
+  .rentcam-fade-up {
+    animation: rentcam-fade-up var(--rentcam-duration-base) var(--rentcam-ease-out) both;
+  }
+
+  .rentcam-page-enter {
+    animation: rentcam-page-enter 260ms var(--rentcam-ease-spring) both;
+  }
+
+  .rentcam-modal-in {
+    animation: rentcam-modal-in 210ms var(--rentcam-ease-out) both;
+  }
+
+  .rentcam-drawer-in {
+    animation: rentcam-drawer-in 220ms var(--rentcam-ease-spring) both;
+  }
+
+  .rentcam-dropdown-in {
+    animation: rentcam-dropdown-in var(--rentcam-duration-fast) var(--rentcam-ease-out) both;
+    transform-origin: top right;
+  }
+
+  .rentcam-toast-in {
+    animation: rentcam-toast-in 220ms var(--rentcam-ease-spring) both;
+  }
+
+  .rentcam-stat-in {
+    animation: rentcam-stat-in 300ms var(--rentcam-ease-spring) both;
+  }
+
+  .rentcam-pin-in {
+    animation: rentcam-pin-in 240ms var(--rentcam-ease-spring) both;
+  }
+
+  .rentcam-field-error {
+    animation: rentcam-field-error 260ms ease-in-out;
+  }
+
+  .rentcam-press {
+    transition:
+      transform var(--rentcam-duration-fast) var(--rentcam-ease-out),
+      background-color var(--rentcam-duration-fast) ease,
+      border-color var(--rentcam-duration-fast) ease,
+      color var(--rentcam-duration-fast) ease,
+      box-shadow var(--rentcam-duration-fast) ease,
+      opacity var(--rentcam-duration-fast) ease;
+  }
+
+  .rentcam-press:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .rentcam-card-hover {
+    transition:
+      transform var(--rentcam-duration-base) var(--rentcam-ease-out),
+      box-shadow var(--rentcam-duration-base) var(--rentcam-ease-out),
+      border-color var(--rentcam-duration-base) ease;
+  }
+
+  .rentcam-card-hover:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow: 0 12px 26px -14px rgba(20, 83, 45, 0.24), 0 4px 10px -6px rgba(20, 26, 23, 0.08);
+    border-color: #C3D4C8;
+  }
+
+  .rentcam-loading-hairline {
+    position: relative;
+    overflow: hidden;
+    height: 2px;
+    background-color: var(--rentcam-green-soft);
+  }
+
+  .rentcam-loading-hairline::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(90deg, var(--rentcam-green), var(--rentcam-orange));
+    animation: rentcam-hairline-indeterminate 1.25s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  /* Startup screen staggered choreography — paced for 4s minimum readability, smooth 600ms exit */
+  .rentcam-startup-overlay {
+    opacity: 1;
+    transition: opacity 600ms var(--rentcam-ease-out);
+  }
+
+  .rentcam-startup-overlay-exit {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .rentcam-startup-seq-symbol {
+    animation: rentcam-startup-symbol 620ms var(--rentcam-ease-spring) 80ms both;
+  }
+
+  .rentcam-startup-seq-wordmark {
+    animation: rentcam-startup-wordmark 520ms var(--rentcam-ease-spring) 520ms both;
+  }
+
+  .rentcam-startup-seq-tagline {
+    animation: rentcam-startup-tagline 500ms var(--rentcam-ease-out) 920ms both;
+  }
+
+  .rentcam-startup-seq-loader {
+    animation: rentcam-startup-loader 460ms var(--rentcam-ease-out) 1280ms both;
+  }
+
+  .rentcam-startup-seq-rovan {
+    animation: rentcam-startup-rovan 500ms var(--rentcam-ease-out) 260ms both;
+  }
+
+  .rentcam-startup-track {
+    position: relative;
+    overflow: hidden;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: var(--rentcam-green-soft);
+  }
+
+  .rentcam-startup-track::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--rentcam-green) 0%, var(--rentcam-green) 42%, var(--rentcam-orange) 100%);
+    animation: rentcam-startup-progress-sweep 1.35s ease-in-out infinite;
+    will-change: transform;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -32,6 +430,20 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .rentcam-card-hover:hover,
+  .rentcam-press:active:not(:disabled) {
+    transform: none !important;
+  }
+
+  .rentcam-startup-seq-symbol,
+  .rentcam-startup-seq-wordmark,
+  .rentcam-startup-seq-tagline,
+  .rentcam-startup-seq-loader,
+  .rentcam-startup-seq-rovan {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .rentcam-leaflet-pin,
@@ -40,4 +452,3 @@
   background: transparent;
   border: none;
 }
-

@@ -57,10 +57,10 @@ interface DocumentAccessLogRow {
 }
 
 const WORKFLOW_BADGE: Record<VerificationWorkflowStatus, string> = {
-  NOT_SUBMITTED: 'border-[#E2DFD7] bg-[#F7F6F2] text-[#4F5B54]',
+  NOT_SUBMITTED: 'border-[#E2E4DF] bg-[#F7F7F5] text-[#4B5750]',
   PENDING: 'border-[#B45309]/30 bg-[#FFFBEB] text-[#92400E]',
-  UNDER_REVIEW: 'border-[#0F3D2E]/30 bg-[#EEF5F1] text-[#0F3D2E]',
-  VERIFIED: 'border-[#0F3D2E]/35 bg-[#EAF3EF] text-[#0F3D2E]',
+  UNDER_REVIEW: 'border-[#14532D]/30 bg-[#ECF5EF] text-[#14532D]',
+  VERIFIED: 'border-[#14532D]/35 bg-[#EAF3EF] text-[#14532D]',
   REJECTED: 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]',
   MORE_INFORMATION_REQUIRED: 'border-[#B45309]/35 bg-[#FFFBEB] text-[#92400E]',
   EXPIRED: 'border-[#B45309]/30 bg-[#FFFBEB] text-[#92400E]',
@@ -353,16 +353,16 @@ export function AdminTrustSafetyPanel({
   return (
     <div className="space-y-6">
       {/* KPI Header */}
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+      <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wide text-[#0F3D2E]">
+            <p className="font-mono text-[11px] uppercase tracking-wide text-[#14532D]">
               Phase 7 Trust & Safety Operations
             </p>
             <h3 className="mt-1 font-display text-xl font-bold text-[#141A17]">
               Identity, Agency, Property Verification & Fraud Moderation
             </h3>
-            <p className="mt-1 text-xs text-[#4F5B54]">
+            <p className="mt-1 text-xs text-[#4B5750]">
               Private verification files reside in encrypted non-public storage. Opening any document creates an immutable access audit log entry.
             </p>
           </div>
@@ -370,12 +370,13 @@ export function AdminTrustSafetyPanel({
             type="button"
             onClick={loadOverview}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:border-[#0F3D2E]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-[#14532D] ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Queues</span>
           </button>
         </div>
+        {loading && <div aria-hidden="true" className="mt-4 rounded-full rentcam-loading-hairline" />}
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
@@ -391,11 +392,11 @@ export function AdminTrustSafetyPanel({
               onClick={() => setSubTab(kpi.tab)}
               className={`rounded-xl border p-3.5 text-left transition-colors ${
                 subTab === kpi.tab
-                  ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                  : 'border-[#E2DFD7] bg-[#F7F6F2] hover:border-[#0F3D2E]/50'
+                  ? 'border-[#14532D] bg-[#ECF5EF]'
+                  : 'border-[#E2E4DF] bg-[#F7F7F5] hover:border-[#14532D]/50'
               }`}
             >
-              <p className="text-[11px] font-medium text-[#4F5B54]">{kpi.label}</p>
+              <p className="text-[11px] font-medium text-[#4B5750]">{kpi.label}</p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
                 {kpi.value}
               </p>
@@ -411,7 +412,7 @@ export function AdminTrustSafetyPanel({
       )}
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3.5 text-xs font-semibold text-[#0F3D2E]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3.5 text-xs font-semibold text-[#14532D]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -426,14 +427,14 @@ export function AdminTrustSafetyPanel({
 
       {/* Signed Private Document Viewer Drawer */}
       {signedDocPreview && (
-        <div className="rounded-xl border border-[#0F3D2E]/40 bg-white p-5 space-y-3">
+        <div className="rounded-xl border border-[#14532D]/40 bg-white p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="flex items-center gap-1.5 text-xs font-bold text-[#0F3D2E]">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-[#14532D]">
                 <Lock className="h-3.5 w-3.5" />
                 <span>Private Document Signed Access (Logged · 5-Min Expiry)</span>
               </p>
-              <p className="font-mono text-[11px] text-[#4F5B54]">
+              <p className="font-mono text-[11px] text-[#4B5750]">
                 {signedDocPreview.fileName} · Expires {new Date(signedDocPreview.expiresAt).toLocaleTimeString()}
               </p>
             </div>
@@ -442,14 +443,14 @@ export function AdminTrustSafetyPanel({
                 href={signedDocPreview.signedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 Open Signed Copy in Tab
               </a>
               <button
                 type="button"
                 onClick={() => setSignedDocPreview(null)}
-                className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
               >
                 Close Preview
               </button>
@@ -459,14 +460,14 @@ export function AdminTrustSafetyPanel({
             <img
               src={signedDocPreview.signedUrl}
               alt={signedDocPreview.fileName}
-              className="max-h-96 rounded-lg border border-[#E2DFD7] object-contain bg-[#F7F6F2]"
+              className="max-h-96 rounded-lg border border-[#E2E4DF] object-contain bg-[#F7F7F5]"
             />
           )}
         </div>
       )}
 
       {/* Sub-Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-white p-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-white p-2">
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -486,8 +487,8 @@ export function AdminTrustSafetyPanel({
                 onClick={() => setSubTab(t.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
                   subTab === t.id
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+                    ? 'bg-[#14532D] text-white'
+                    : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -501,7 +502,7 @@ export function AdminTrustSafetyPanel({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+            className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
           >
             <option value="all">All Statuses</option>
             <option value="pending_queue">Actionable Queue</option>
@@ -519,12 +520,12 @@ export function AdminTrustSafetyPanel({
       {subTab === 'identity' && (
         <div className="space-y-4">
           {filterStatus(identityApps).length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-xs text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-xs text-[#4B5750]">
               No individual identity verification submissions match this filter.
             </div>
           ) : (
             filterStatus(identityApps).map((app) => (
-              <div key={app.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+              <div key={app.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -535,16 +536,16 @@ export function AdminTrustSafetyPanel({
                         {app.workflowStatus}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-xs text-[#4F5B54]">
+                    <p className="mt-1 font-mono text-xs text-[#4B5750]">
                       Country: {app.countryCode} · Doc: {app.documentType} · Last 4: ****{app.documentLast4 || '----'} · User: {app.userId.slice(0, 8)}
                     </p>
                     {(app.issuingCountryCode || app.expiresAt) && (
-                      <p className="mt-0.5 text-xs text-[#4F5B54]">
+                      <p className="mt-0.5 text-xs text-[#4B5750]">
                         Issuing Country: {app.issuingCountryCode} {app.expiresAt ? `· Expires: ${app.expiresAt.slice(0, 10)}` : ''}
                       </p>
                     )}
                     {app.applicantNotes && (
-                      <p className="mt-1.5 rounded-lg bg-[#F7F6F2] p-2.5 text-xs text-[#141A17]">
+                      <p className="mt-1.5 rounded-lg bg-[#F7F7F5] p-2.5 text-xs text-[#141A17]">
                         <strong>Applicant note:</strong> {app.applicantNotes}
                       </p>
                     )}
@@ -555,7 +556,7 @@ export function AdminTrustSafetyPanel({
                 </div>
 
                 {/* Private Supporting Documents */}
-                <div className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] p-3">
+                <div className="rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] p-3">
                   <p className="text-[11px] font-semibold text-[#141A17]">
                     Private Verification Files ({app.documents.length})
                   </p>
@@ -569,7 +570,7 @@ export function AdminTrustSafetyPanel({
                           type="button"
                           disabled={busyId === doc.id || Boolean(doc.purgedAt)}
                           onClick={() => handleInspectPrivateDoc(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#0F3D2E]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:bg-[#EEF5F1] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#14532D]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D] hover:bg-[#ECF5EF] disabled:opacity-50"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           <span>
@@ -583,19 +584,19 @@ export function AdminTrustSafetyPanel({
                 </div>
 
                 {/* Moderation Decision Bar */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFECE6] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-3">
                   <input
                     type="text"
                     value={decisionNotes[app.id] ?? app.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
                     placeholder="Reviewer feedback (required for Reject or Request Info)..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs"
+                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === app.id}
                     onClick={() => handleVerificationDecision('identity', app.id, 'UNDER_REVIEW')}
-                    className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
                   >
                     Mark Under Review
                   </button>
@@ -603,7 +604,7 @@ export function AdminTrustSafetyPanel({
                     type="button"
                     disabled={busyId === app.id}
                     onClick={() => handleVerificationDecision('identity', app.id, 'VERIFIED')}
-                    className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Approve Identity
                   </button>
@@ -634,12 +635,12 @@ export function AdminTrustSafetyPanel({
       {subTab === 'agencies' && (
         <div className="space-y-4">
           {filterStatus(agencyApps).length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-xs text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-xs text-[#4B5750]">
               No agency verification submissions match this filter.
             </div>
           ) : (
             filterStatus(agencyApps).map((app) => (
-              <div key={app.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+              <div key={app.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -650,20 +651,20 @@ export function AdminTrustSafetyPanel({
                         {app.workflowStatus}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-xs text-[#4F5B54]">
+                    <p className="mt-1 font-mono text-xs text-[#4B5750]">
                       RCCM/Reg: {app.registrationNumber} {app.taxIdentifier ? `· NIU/Tax: ${app.taxIdentifier}` : ''} · {app.countryCode}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#4F5B54]">
+                    <p className="mt-0.5 text-xs text-[#4B5750]">
                       Rep: {app.authorizedRepresentativeName} ({app.authorizedRepresentativeRole}) · {app.officialEmail} · {app.officialPhone}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#4F5B54]">Address: {app.businessAddress}</p>
+                    <p className="mt-0.5 text-xs text-[#4B5750]">Address: {app.businessAddress}</p>
                   </div>
                   <p className="font-mono text-[11px] text-[#78837C]">
                     {new Date(app.updatedAt).toLocaleString()}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] p-3">
+                <div className="rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] p-3">
                   <p className="text-[11px] font-semibold text-[#141A17]">
                     Corporate Documents ({app.documents.length})
                   </p>
@@ -677,7 +678,7 @@ export function AdminTrustSafetyPanel({
                           type="button"
                           disabled={busyId === doc.id}
                           onClick={() => handleInspectPrivateDoc(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#0F3D2E]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#14532D]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           <span>{doc.documentLabel || doc.documentType}</span>
@@ -687,19 +688,19 @@ export function AdminTrustSafetyPanel({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFECE6] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-3">
                   <input
                     type="text"
                     value={decisionNotes[app.id] ?? app.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
                     placeholder="Corporate review notes..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs"
+                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === app.id}
                     onClick={() => handleVerificationDecision('agencies', app.id, 'VERIFIED')}
-                    className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Approve Agency
                   </button>
@@ -730,12 +731,12 @@ export function AdminTrustSafetyPanel({
       {subTab === 'properties' && (
         <div className="space-y-4">
           {filterStatus(propertyReqs).length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-xs text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-xs text-[#4B5750]">
               No property document verification requests match this filter.
             </div>
           ) : (
             filterStatus(propertyReqs).map((req) => (
-              <div key={req.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+              <div key={req.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -746,11 +747,11 @@ export function AdminTrustSafetyPanel({
                         {req.workflowStatus}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-xs text-[#4F5B54]">
+                    <p className="mt-1 font-mono text-xs text-[#4B5750]">
                       Claim: {req.claimType} · Scope: {req.verificationScope} · Property: {req.propertyId.slice(0, 8)}
                     </p>
                     {req.applicantNotes && (
-                      <p className="mt-1 text-xs text-[#4F5B54]">{req.applicantNotes}</p>
+                      <p className="mt-1 text-xs text-[#4B5750]">{req.applicantNotes}</p>
                     )}
                   </div>
                   <select
@@ -761,7 +762,7 @@ export function AdminTrustSafetyPanel({
                         [req.id]: e.target.value as PropertyVerificationScope,
                       }))
                     }
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-semibold"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1.5 text-xs font-semibold"
                   >
                     <option value="documents_reviewed">documents_reviewed</option>
                     <option value="ownership_evidenced">ownership_evidenced</option>
@@ -776,7 +777,7 @@ export function AdminTrustSafetyPanel({
                         key={doc.id}
                         type="button"
                         onClick={() => handleInspectPrivateDoc(doc)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E]/30 bg-[#F7F6F2] px-3 py-1 text-xs font-semibold text-[#0F3D2E]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#14532D]/30 bg-[#F7F7F5] px-3 py-1 text-xs font-semibold text-[#14532D]"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>{doc.documentLabel || doc.documentType}</span>
@@ -785,19 +786,19 @@ export function AdminTrustSafetyPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFECE6] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-3">
                   <input
                     type="text"
                     value={decisionNotes[req.id] ?? req.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
                     placeholder="Document review note (separate from listing publication status)..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs"
+                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === req.id}
                     onClick={() => handleVerificationDecision('properties', req.id, 'VERIFIED')}
-                    className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Approve Docs Badge
                   </button>
@@ -828,12 +829,12 @@ export function AdminTrustSafetyPanel({
       {subTab === 'reports' && (
         <div className="space-y-4">
           {trustReports.length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-xs text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-xs text-[#4B5750]">
               No trust or fraud reports submitted yet.
             </div>
           ) : (
             trustReports.map((rep) => (
-              <div key={rep.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+              <div key={rep.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -841,15 +842,15 @@ export function AdminTrustSafetyPanel({
                       <span className="font-mono text-xs font-bold uppercase text-[#141A17]">
                         {rep.entityType} · {rep.reason.replace(/_/g, ' ')}
                       </span>
-                      <span className="rounded border border-[#E2DFD7] bg-[#F7F6F2] px-2 py-0.5 font-mono text-[10px]">
+                      <span className="rounded border border-[#E2E4DF] bg-[#F7F7F5] px-2 py-0.5 font-mono text-[10px]">
                         {rep.status}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-[11px] text-[#4F5B54]">
+                    <p className="mt-1 font-mono text-[11px] text-[#4B5750]">
                       Target ID: {rep.entityId} · Confidential Reporter: #{rep.reporterUserId.slice(0, 6)}
                     </p>
                     {rep.details && (
-                      <p className="mt-1.5 rounded-lg bg-[#F7F6F2] p-2.5 text-xs text-[#141A17]">
+                      <p className="mt-1.5 rounded-lg bg-[#F7F7F5] p-2.5 text-xs text-[#141A17]">
                         {rep.details}
                       </p>
                     )}
@@ -859,11 +860,11 @@ export function AdminTrustSafetyPanel({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFECE6] pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-3">
                   <select
                     value={reportActions[rep.id] ?? rep.resolutionAction ?? 'warning_issued'}
                     onChange={(e) => setReportActions((prev) => ({ ...prev, [rep.id]: e.target.value }))}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-semibold"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1.5 text-xs font-semibold"
                   >
                     <option value="warning_issued">warning_issued</option>
                     <option value="listing_suspended">listing_suspended</option>
@@ -879,13 +880,13 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[rep.id] ?? rep.resolutionNotes ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [rep.id]: e.target.value }))}
                     placeholder="Moderation resolution notes..."
-                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs"
+                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === rep.id}
                     onClick={() => handleModerateReport(rep.id, 'resolved')}
-                    className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Execute & Resolve
                   </button>
@@ -893,7 +894,7 @@ export function AdminTrustSafetyPanel({
                     type="button"
                     disabled={busyId === rep.id}
                     onClick={() => handleModerateReport(rep.id, 'dismissed')}
-                    className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                    className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                   >
                     Dismiss
                   </button>
@@ -908,12 +909,12 @@ export function AdminTrustSafetyPanel({
       {subTab === 'reviews' && (
         <div className="space-y-4">
           {flaggedReviews.length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-xs text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-xs text-[#4B5750]">
               No reviews submitted yet.
             </div>
           ) : (
             flaggedReviews.map((rev) => (
-              <div key={rev.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-2.5">
+              <div key={rev.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -921,7 +922,7 @@ export function AdminTrustSafetyPanel({
                       <span className="font-mono text-xs font-semibold text-[#D97706]">
                         {rev.rating}/5 ★
                       </span>
-                      <span className="rounded border border-[#E2DFD7] bg-[#F7F6F2] px-2 py-0.5 font-mono text-[10px]">
+                      <span className="rounded border border-[#E2E4DF] bg-[#F7F7F5] px-2 py-0.5 font-mono text-[10px]">
                         {rev.moderationStatus}
                       </span>
                       {(rev.spamScore ?? 0) > 0 && (
@@ -931,26 +932,26 @@ export function AdminTrustSafetyPanel({
                       )}
                     </div>
                     {rev.title && <p className="mt-1 text-xs font-semibold text-[#141A17]">{rev.title}</p>}
-                    <p className="mt-1 text-xs leading-relaxed text-[#4F5B54]">{rev.comment}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#4B5750]">{rev.comment}</p>
                   </div>
                   <span className="font-mono text-[11px] text-[#78837C]">
                     {new Date(rev.createdAt).toLocaleString()}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFECE6] pt-2.5">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-2.5">
                   <input
                     type="text"
                     value={decisionNotes[rev.id] ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [rev.id]: e.target.value }))}
                     placeholder="Moderation note..."
-                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs"
+                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === rev.id}
                     onClick={() => handleModerateReview(rev.id, 'published')}
-                    className="rounded-lg border border-[#0F3D2E]/30 px-3 py-1.5 text-xs font-semibold text-[#0F3D2E]"
+                    className="rounded-lg border border-[#14532D]/30 px-3 py-1.5 text-xs font-semibold text-[#14532D]"
                   >
                     Restore / Publish
                   </button>
@@ -980,7 +981,7 @@ export function AdminTrustSafetyPanel({
       {/* 6. RETENTION POLICIES & DOCUMENT ACCESS AUDIT LOGS */}
       {subTab === 'retention' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-5">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-5">
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-display text-base font-bold text-[#141A17]">
                 Verification Data Retention Policies
@@ -997,18 +998,18 @@ export function AdminTrustSafetyPanel({
             </div>
             <div className="space-y-3">
               {retentionPolicies.map((pol) => (
-                <div key={pol.policyKey} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs space-y-2">
+                <div key={pol.policyKey} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3.5 text-xs space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-[#141A17]">{pol.labelEn}</span>
-                    <span className="font-mono text-[11px] text-[#0F3D2E]">{pol.retentionDays} days</span>
+                    <span className="font-mono text-[11px] text-[#14532D]">{pol.retentionDays} days</span>
                   </div>
-                  <p className="text-[#4F5B54]">{pol.descriptionEn}</p>
+                  <p className="text-[#4B5750]">{pol.descriptionEn}</p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
                       disabled={busyId === pol.policyKey}
                       onClick={() => handleUpdateRetention(pol, Math.max(7, pol.retentionDays - 15), pol.autoPurgeEnabled)}
-                      className="rounded border border-[#E2DFD7] bg-white px-2.5 py-1 text-[11px] font-semibold"
+                      className="rounded border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-semibold"
                     >
                       -15d
                     </button>
@@ -1016,7 +1017,7 @@ export function AdminTrustSafetyPanel({
                       type="button"
                       disabled={busyId === pol.policyKey}
                       onClick={() => handleUpdateRetention(pol, pol.retentionDays + 30, pol.autoPurgeEnabled)}
-                      className="rounded border border-[#E2DFD7] bg-white px-2.5 py-1 text-[11px] font-semibold"
+                      className="rounded border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-semibold"
                     >
                       +30d
                     </button>
@@ -1024,7 +1025,7 @@ export function AdminTrustSafetyPanel({
                       type="button"
                       disabled={busyId === pol.policyKey}
                       onClick={() => handleUpdateRetention(pol, pol.retentionDays, !pol.autoPurgeEnabled)}
-                      className="rounded border border-[#0F3D2E]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F3D2E]"
+                      className="rounded border border-[#14532D]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D]"
                     >
                       Auto-Purge: {pol.autoPurgeEnabled ? 'ON' : 'OFF'}
                     </button>
@@ -1034,20 +1035,20 @@ export function AdminTrustSafetyPanel({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-5">
+          <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-5">
             <h4 className="font-display text-base font-bold text-[#141A17]">
               Sensitive Document Access Audit Trail ({accessLogs.length})
             </h4>
             {accessLogs.length === 0 ? (
-              <p className="text-xs text-[#4F5B54]">No private document signed URLs generated yet.</p>
+              <p className="text-xs text-[#4B5750]">No private document signed URLs generated yet.</p>
             ) : (
               <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                 {accessLogs.map((log) => (
-                  <div key={log.id} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs">
-                    <p className="font-mono font-semibold text-[#0F3D2E]">
+                  <div key={log.id} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs">
+                    <p className="font-mono font-semibold text-[#14532D]">
                       Doc #{log.document_id.slice(0, 8)} · Actor #{log.actor_user_id.slice(0, 8)} ({log.actor_role ?? 'admin'})
                     </p>
-                    <p className="mt-0.5 text-[#4F5B54]">
+                    <p className="mt-0.5 text-[#4B5750]">
                       Reason: {log.access_reason} · {new Date(log.created_at).toLocaleString()}
                     </p>
                   </div>

@@ -4,7 +4,7 @@ export const TRANSLATIONS = {
   en: {
     brand: {
       name: 'RENTCAM',
-      tagline: 'Find. Rent. Stay. Buy.',
+      tagline: 'Find Your Place. Feel at Home.',
       marketLabel: 'Cameroon Launch Market · XAF (FCFA)',
     },
     nav: {
@@ -376,7 +376,7 @@ export const TRANSLATIONS = {
   fr: {
     brand: {
       name: 'RENTCAM',
-      tagline: 'Trouver. Louer. Sejourner. Acheter.',
+      tagline: 'Trouvez votre lieu. Sentez-vous chez vous.',
       marketLabel: 'Marche de lancement Cameroun · XAF (FCFA)',
     },
     nav: {

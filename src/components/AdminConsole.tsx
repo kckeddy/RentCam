@@ -41,6 +41,12 @@ import { SecuritySchemaView } from './SecuritySchemaView';
 import { SlideOutDrawer } from './navigation/SlideOutDrawer';
 import { AdminBottomNav } from '../admin/components/AdminBottomNav';
 import { AdminSidebarNav } from '../admin/components/AdminSidebarNav';
+import { RentcamBrand, RovanSignature } from './brand/RentcamBrand';
+import {
+  RentcamButtonSpinner,
+  RentcamSectionLoader,
+  RentcamSkeletonStats,
+} from './brand/RentcamLoader';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
   buildAdminAuthPath,
@@ -66,7 +72,9 @@ import {
   CAMEROON_CITY_CENTROIDS,
   CAMEROON_DEFAULT_CENTER,
   isValidCoordinatePair,
+  normalizeGeoText,
   type CoordinateAuditFinding,
+  type DuplicateCoordinateGroup,
 } from '../../shared/geo/geospatial';
 import type {
   CoordinateStatus,
@@ -276,11 +284,16 @@ export function AdminConsole({
     invalid: number;
     flagged: number;
     mismatch: number;
+    duplicates?: number;
   } | null>(null);
   const [locAuditListings, setLocAuditListings] = useState<
     Array<PropertyListing & { auditFinding: CoordinateAuditFinding | null }>
   >([]);
+  const [locDuplicateCoordGroups, setLocDuplicateCoordGroups] = useState<DuplicateCoordinateGroup[]>([]);
   const [locAuditFilter, setLocAuditFilter] = useState<'issues' | 'missing' | 'invalid_mismatch' | 'verified' | 'all'>('issues');
+  const [locMapCityFilter, setLocMapCityFilter] = useState<string>('');
+  const [locMapQuarterFilter, setLocMapQuarterFilter] = useState<string>('');
+  const [locMapStatusFilter, setLocMapStatusFilter] = useState<string>('');
   const [locAuditReports, setLocAuditReports] = useState<
     Array<{
       id: string;
@@ -313,7 +326,10 @@ export function AdminConsole({
   const [editLng, setEditLng] = useState<string>('');
   const [editCoordStatus, setEditCoordStatus] = useState<CoordinateStatus>('verified');
   const [editVisibility, setEditVisibility] = useState<LocationVisibility>('approximate');
+  const [editDivision, setEditDivision] = useState<string>('');
+  const [editSubdivision, setEditSubdivision] = useState<string>('');
   const [editNeighbourhood, setEditNeighbourhood] = useState<string>('');
+  const [editStreetName, setEditStreetName] = useState<string>('');
   const [editStreetLandmark, setEditStreetLandmark] = useState<string>('');
   const [editLocNotes, setEditLocNotes] = useState<string>('');
   const [locSaveFeedback, setLocSaveFeedback] = useState<string | null>(null);
@@ -508,6 +524,7 @@ export function AdminConsole({
       if (locJson) {
         setLocAuditSummary(locJson.summary ?? null);
         setLocAuditListings(locJson.listings ?? []);
+        setLocDuplicateCoordGroups(locJson.duplicateCoordinateClusters ?? []);
         setLocAuditReports(locJson.reports ?? []);
         setLocAuditEvents(locJson.auditEvents ?? []);
         setManagedCountries(locJson.countries ?? []);
@@ -688,7 +705,10 @@ export function AdminConsole({
         : 'verified',
     );
     setEditVisibility(item.locationVisibility ?? 'approximate');
+    setEditDivision(item.division ?? '');
+    setEditSubdivision(item.subdivision ?? '');
     setEditNeighbourhood(item.neighbourhood ?? '');
+    setEditStreetName(item.streetName ?? '');
     setEditStreetLandmark(item.streetOrLandmark ?? '');
     setEditLocNotes('');
     setLocSaveFeedback(null);
@@ -726,7 +746,10 @@ export function AdminConsole({
         longitude: parsedLng,
         coordinateStatus: editCoordStatus,
         locationVisibility: editVisibility,
+        division: editDivision.trim() || null,
+        subdivision: editSubdivision.trim() || null,
         neighbourhood: editNeighbourhood.trim() || null,
+        streetName: editStreetName.trim() || null,
         streetOrLandmark: editStreetLandmark.trim() || null,
         notes: editLocNotes.trim(),
       }),
@@ -894,22 +917,25 @@ export function AdminConsole({
     const showPasswordError = Boolean(signInValidation.errors.password) && loginTouched.password;
 
     return (
-      <div className="mx-auto max-w-md">
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-7">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#0F3D2E]">
-            <Lock className="h-4 w-4" />
+      <div className="mx-auto max-w-md rentcam-fade-up">
+        <div className="rounded-2xl border border-[#E2E4DF] bg-white p-7 shadow-xs">
+          <div className="mb-5 border-b border-[#EFEFEA] pb-4">
+            <RentcamBrand variant="full" size="sm" subtitle="Administration Portal" />
+          </div>
+          <div className="flex items-center gap-2 text-xs font-medium text-[#14532D]">
+            <Lock className="h-4 w-4 text-[#F28C28]" />
             <span>Protected Administrator Gateway</span>
           </div>
           <h2 className="mt-2 font-display text-2xl font-bold text-[#141A17]">
             {t.admin.signInTitle}
           </h2>
-          <p className="mt-1.5 text-sm text-[#4F5B54]">{t.admin.signInSubtitle}</p>
+          <p className="mt-1.5 text-sm text-[#4B5750]">{t.admin.signInSubtitle}</p>
 
           {statusNotice && (
             <div
               role="status"
               data-testid="admin-sign-in-notice"
-              className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#0F3D2E]/25 bg-[#EEF5F1] p-4 text-xs leading-relaxed text-[#0F3D2E]"
+              className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#14532D]/25 bg-[#ECF5EF] p-4 text-xs leading-relaxed text-[#14532D]"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{statusNotice}</span>
@@ -917,7 +943,7 @@ export function AdminConsole({
           )}
 
           {!supabaseState.checking && !supabaseState.configured && (
-            <div className="mt-5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs leading-relaxed text-[#4F5B54]">
+            <div className="mt-5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs leading-relaxed text-[#4B5750]">
               <p className="font-semibold text-[#141A17]">Supabase credentials not configured</p>
               <p className="mt-1">
                 Configure <code className="font-mono">VITE_SUPABASE_URL</code>,{' '}
@@ -951,7 +977,7 @@ export function AdminConsole({
           )}
 
           <form onSubmit={handleAdminSignIn} noValidate className="mt-6 space-y-4">
-            <label className="block text-xs font-medium text-[#4F5B54]">
+            <label className="block text-xs font-medium text-[#4B5750]">
               Administrator email
               <input
                 type="email"
@@ -965,10 +991,10 @@ export function AdminConsole({
                 }}
                 onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
                 placeholder="admin@rentcam.com"
-                className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
+                className={`mt-1.5 w-full rounded-lg border bg-[#F7F7F5] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
                   showEmailError
                     ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                    : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    : 'border-[#E2E4DF] focus:border-[#14532D]'
                 }`}
               />
               {showEmailError && (
@@ -978,7 +1004,7 @@ export function AdminConsole({
               )}
             </label>
 
-            <div className="block text-xs font-medium text-[#4F5B54]">
+            <div className="block text-xs font-medium text-[#4B5750]">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="admin-sign-in-password">Password</label>
                 <a
@@ -1002,7 +1028,7 @@ export function AdminConsole({
                     e.preventDefault();
                     onOpenForgotPassword();
                   }}
-                  className="text-xs font-semibold text-[#0F3D2E] hover:underline"
+                  className="text-xs font-semibold text-[#14532D] hover:underline"
                 >
                   {t.auth.forgotLink}
                 </a>
@@ -1020,10 +1046,10 @@ export function AdminConsole({
                   onClearStatusNotice?.();
                 }}
                 onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
-                className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
+                className={`mt-1.5 w-full rounded-lg border bg-[#F7F7F5] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
                   showPasswordError
                     ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                    : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                    : 'border-[#E2E4DF] focus:border-[#14532D]'
                 }`}
               />
               {showPasswordError && (
@@ -1043,11 +1069,15 @@ export function AdminConsole({
               type="submit"
               data-testid="admin-sign-in-submit"
               disabled={signingIn || !signInValidation.isValid}
-              className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
             >
-              {signingIn ? 'Verifying role...' : t.auth.signInCta}
+              {signingIn && <RentcamButtonSpinner size="sm" tone="light" />}
+              <span>{signingIn ? 'Verifying role…' : t.auth.signInCta}</span>
             </button>
           </form>
+        </div>
+        <div className="mt-5 flex justify-center">
+          <RovanSignature tone="light" size="xs" />
         </div>
       </div>
     );
@@ -1063,7 +1093,7 @@ export function AdminConsole({
     <div className="flex flex-col gap-6 lg:flex-row">
       {/* Desktop Persistent / Collapsible Sidebar Navigation */}
       <aside
-        className={`hidden shrink-0 rounded-xl border border-[#E2DFD7] bg-white p-3 transition-[width] duration-200 lg:flex lg:flex-col ${
+        className={`hidden shrink-0 rounded-xl border border-[#E2E4DF] bg-white p-3 transition-[width] duration-200 lg:flex lg:flex-col ${
           sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-72'
         }`}
       >
@@ -1072,7 +1102,7 @@ export function AdminConsole({
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] text-[#4F5B54] transition-colors hover:border-[#0F3D2E] hover:text-[#141A17]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] text-[#4B5750] transition-colors hover:border-[#14532D] hover:text-[#141A17]"
           >
             {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
@@ -1099,14 +1129,8 @@ export function AdminConsole({
         ariaLabel={language === 'fr' ? 'Menu administration RENTCAM' : 'RENTCAM Administration Menu'}
         closeLabel={t.nav.closeMenu}
         headerContent={
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F3D2E] text-white">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold text-[#0F3D2E]">RENTCAM Admin</p>
-              <p className="truncate text-[11px] text-[#4F5B54]">Governance & Moderation</p>
-            </div>
+          <div className="min-w-0">
+            <RentcamBrand variant="full" size="sm" subtitle="Governance & Moderation" />
           </div>
         }
       >
@@ -1141,68 +1165,72 @@ export function AdminConsole({
         )}
 
         {activeSection === 'overview' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
-                <p className="text-xs text-[#4F5B54]">Registered Profiles</p>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
-                  {dataLoading ? '...' : counts?.users ?? 0}
-                </p>
+          <div className="space-y-6 rentcam-fade-in">
+            {dataLoading ? (
+              <RentcamSkeletonStats count={4} columnsClassName="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 rentcam-card-hover">
+                  <p className="text-xs text-[#4B5750]">Registered Profiles</p>
+                  <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
+                    {counts?.users ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 rentcam-card-hover">
+                  <p className="text-xs text-[#4B5750]">Registered Agencies</p>
+                  <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
+                    {counts?.agencies ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 rentcam-card-hover">
+                  <p className="text-xs text-[#4B5750]">Audit Log Events</p>
+                  <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
+                    {counts?.auditLogs ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 rentcam-card-hover">
+                  <p className="text-xs text-[#4B5750]">Active Cameroon Cities</p>
+                  <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
+                    {counts?.activeCities ?? CAMEROON_CITIES.length}
+                  </p>
+                </div>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
-                <p className="text-xs text-[#4F5B54]">Registered Agencies</p>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
-                  {dataLoading ? '...' : counts?.agencies ?? 0}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
-                <p className="text-xs text-[#4F5B54]">Audit Log Events</p>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
-                  {dataLoading ? '...' : counts?.auditLogs ?? 0}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-5">
-                <p className="text-xs text-[#4F5B54]">Active Cameroon Cities</p>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
-                  {dataLoading ? '...' : counts?.activeCities ?? CAMEROON_CITIES.length}
-                </p>
-              </div>
-            </div>
+            )}
 
             {analytics && (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Published Listings</p>
-                  <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#0F3D2E]">
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Published Listings</p>
+                  <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#14532D]">
                     {analytics.publishedListings}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Pending Approval</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Pending Approval</p>
                   <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#B45309]">
                     {analytics.pendingListings}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Guesthouses</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Guesthouses</p>
                   <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#141A17]">
                     {analytics.guesthouses}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Reservations</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Reservations</p>
                   <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#141A17]">
                     {analytics.reservations}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Open Fraud Reports</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Open Fraud Reports</p>
                   <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#B91C1C]">
                     {analytics.openReports}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                  <p className="text-xs text-[#4F5B54]">Open Support Tickets</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                  <p className="text-xs text-[#4B5750]">Open Support Tickets</p>
                   <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#141A17]">
                     {analytics.openSupportTickets}
                   </p>
@@ -1210,32 +1238,32 @@ export function AdminConsole({
               </div>
             )}
 
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
               <h3 className="font-display text-base font-semibold text-[#141A17]">
                 Recent Security & Account Audit Logs
               </h3>
               {auditLogs.length === 0 ? (
-                <p className="mt-3 text-sm text-[#4F5B54]">
+                <p className="mt-3 text-sm text-[#4B5750]">
                   No audit events recorded yet. Events are automatically logged on registration, role changes, and agency invites.
                 </p>
               ) : (
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                      <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                         <th className="py-2 pr-4 font-medium">Action</th>
                         <th className="py-2 pr-4 font-medium">Resource</th>
                         <th className="py-2 pr-4 font-medium">Severity</th>
                         <th className="py-2 text-right font-medium">Timestamp</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EFECE6]">
+                    <tbody className="divide-y divide-[#EFEFEA]">
                       {auditLogs.map((log) => (
                         <tr key={log.id}>
                           <td className="py-2.5 pr-4 font-mono text-xs text-[#141A17]">{log.action}</td>
-                          <td className="py-2.5 pr-4 text-xs text-[#4F5B54]">{log.resource_type}</td>
-                          <td className="py-2.5 pr-4 text-xs text-[#4F5B54]">{log.severity}</td>
-                          <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#4F5B54]">
+                          <td className="py-2.5 pr-4 text-xs text-[#4B5750]">{log.resource_type}</td>
+                          <td className="py-2.5 pr-4 text-xs text-[#4B5750]">{log.severity}</td>
+                          <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#4B5750]">
                             {new Date(log.created_at).toLocaleString()}
                           </td>
                         </tr>
@@ -1249,23 +1277,23 @@ export function AdminConsole({
         )}
 
         {activeSection === 'users' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div>
               <h3 className="font-display text-lg font-semibold text-[#141A17]">Registered Users & Seller Verification</h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Verify property owners/agents or suspend violating accounts. All reviews write to immutable audit logs.
               </p>
             </div>
             {accountFeedback && (
-              <p className="rounded-lg bg-[#EEF5F1] p-3 text-xs font-semibold text-[#0F3D2E]">{accountFeedback}</p>
+              <p className="rounded-lg bg-[#ECF5EF] p-3 text-xs font-semibold text-[#14532D]">{accountFeedback}</p>
             )}
             {users.length === 0 ? (
-              <p className="mt-3 text-sm text-[#4F5B54]">No user records found in Supabase profiles.</p>
+              <p className="mt-3 text-sm text-[#4B5750]">No user records found in Supabase profiles.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Name</th>
                       <th className="py-2.5 pr-4 font-medium">Email</th>
                       <th className="py-2.5 pr-4 font-medium">Category</th>
@@ -1274,7 +1302,7 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Review</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {users.map((u) => (
                       <tr key={u.id}>
                         <td className="py-2.5 pr-4 font-medium text-[#141A17]">
@@ -1285,10 +1313,10 @@ export function AdminConsole({
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4F5B54]">{u.email}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4B5750]">{u.email}</td>
                         <td className="py-2.5 pr-4 text-xs text-[#141A17]">{u.primary_account_category}</td>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4F5B54]">{u.verification_status}</td>
-                        <td className="py-2.5 pr-4 font-mono text-xs tabular-nums text-[#4F5B54]">
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4B5750]">{u.verification_status}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs tabular-nums text-[#4B5750]">
                           {new Date(u.created_at).toLocaleDateString()}
                         </td>
                         <td className="py-2.5 text-right">
@@ -1297,7 +1325,7 @@ export function AdminConsole({
                               <button
                                 type="button"
                                 onClick={() => handleReviewUser(u.id, { verificationStatus: 'verified' })}
-                                className="rounded bg-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-white"
+                                className="rounded bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white"
                               >
                                 Verify
                               </button>
@@ -1314,7 +1342,7 @@ export function AdminConsole({
                             <button
                               type="button"
                               onClick={() => handleReviewUser(u.id, { isSuspended: !u.is_suspended })}
-                              className="rounded border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
+                              className="rounded border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
                             >
                               {u.is_suspended ? 'Reinstate' : 'Suspend'}
                             </button>
@@ -1330,25 +1358,25 @@ export function AdminConsole({
         )}
 
         {activeSection === 'agencies' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div>
               <h3 className="font-display text-lg font-semibold text-[#141A17]">Real-Estate Agencies</h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Approve or reject registered real-estate agencies before verified agency badges display publicly.
               </p>
             </div>
             {accountFeedback && (
-              <p className="rounded-lg bg-[#EEF5F1] p-3 text-xs font-semibold text-[#0F3D2E]">{accountFeedback}</p>
+              <p className="rounded-lg bg-[#ECF5EF] p-3 text-xs font-semibold text-[#14532D]">{accountFeedback}</p>
             )}
             {agencies.length === 0 ? (
-              <p className="mt-3 text-sm text-[#4F5B54]">
+              <p className="mt-3 text-sm text-[#4B5750]">
                 No agencies registered yet. Agency accounts created in Phase 1 appear here for verification.
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Agency</th>
                       <th className="py-2.5 pr-4 font-medium">Email</th>
                       <th className="py-2.5 pr-4 font-medium">Phone</th>
@@ -1356,20 +1384,20 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {agencies.map((a) => (
                       <tr key={a.id}>
                         <td className="py-2.5 pr-4 font-medium text-[#141A17]">{a.name}</td>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4F5B54]">{a.email}</td>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4F5B54]">{a.phone_number}</td>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4F5B54]">{a.verification_status}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4B5750]">{a.email}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4B5750]">{a.phone_number}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#4B5750]">{a.verification_status}</td>
                         <td className="py-2.5 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
                             {a.verification_status !== 'verified' && (
                               <button
                                 type="button"
                                 onClick={() => handleReviewAgency(a.id, 'verified')}
-                                className="rounded bg-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-white"
+                                className="rounded bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white"
                               >
                                 Verify Agency
                               </button>
@@ -1395,13 +1423,13 @@ export function AdminConsole({
         )}
 
         {(activeSection === 'listings' || activeSection === 'approvals') && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   {activeSection === 'approvals' ? 'Listing Approval Queue' : 'Property Listings'}
                 </h3>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Only listings with <code className="font-mono">moderation_status = approved</code> appear in public marketplace search.
                 </p>
               </div>
@@ -1409,7 +1437,7 @@ export function AdminConsole({
                 <select
                   value={listingCategoryFilter}
                   onChange={(e) => setListingCategoryFilter(e.target.value)}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
                 >
                   <option value="all">All Categories</option>
                   <option value="residential-buy">Houses & Apts for Sale</option>
@@ -1427,8 +1455,8 @@ export function AdminConsole({
                       onClick={() => setListingStatusFilter(status)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                         listingStatusFilter === status
-                          ? 'bg-[#0F3D2E] text-white'
-                          : 'bg-[#F7F6F2] text-[#4F5B54]'
+                          ? 'bg-[#14532D] text-white'
+                          : 'bg-[#F7F7F5] text-[#4B5750]'
                       }`}
                     >
                       {status.replace(/_/g, ' ')}
@@ -1438,34 +1466,34 @@ export function AdminConsole({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3">
-              <label className="block text-xs font-medium text-[#4F5B54]">
+            <div className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Moderation Notes / Rejection Reason (required for Reject, Request Corrections, or Suspend)
                 <input
                   type="text"
                   value={moderationReasonInput}
                   onChange={(e) => setModerationReasonInput(e.target.value)}
                   placeholder="e.g. Photos are blurry or price/location requires verification..."
-                  className="mt-1.5 w-full rounded-md border border-[#E2DFD7] bg-white px-3 py-2 text-xs text-[#141A17]"
+                  className="mt-1.5 w-full rounded-md border border-[#E2E4DF] bg-white px-3 py-2 text-xs text-[#141A17]"
                 />
               </label>
             </div>
 
             {moderationMsg && (
-              <p className="rounded-lg bg-[#EEF5F1] p-3 text-xs font-semibold text-[#0F3D2E]">
+              <p className="rounded-lg bg-[#ECF5EF] p-3 text-xs font-semibold text-[#14532D]">
                 {moderationMsg}
               </p>
             )}
 
             {listings.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">
+              <p className="text-sm text-[#4B5750]">
                 No property listings found for status filter "{listingStatusFilter}".
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Property</th>
                       <th className="py-2.5 pr-4 font-medium">City</th>
                       <th className="py-2.5 pr-4 font-medium">Price</th>
@@ -1473,7 +1501,7 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Moderation</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {listings.map((item) => {
                       const thumb =
                         item.images.find((i) => i.isCover)?.publicUrl ??
@@ -1483,7 +1511,7 @@ export function AdminConsole({
                         <tr key={item.id}>
                           <td className="py-3 pr-4">
                             <div className="flex items-center gap-3">
-                              <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-[#E2DFD7]">
+                              <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-[#E2E4DF]">
                                 <PropertyPhoto
                                   src={thumb}
                                   alt={item.title}
@@ -1495,14 +1523,14 @@ export function AdminConsole({
                               </div>
                               <div>
                                 <p className="font-semibold text-[#141A17]">{item.title}</p>
-                                <p className="text-xs text-[#4F5B54]">
+                                <p className="text-xs text-[#4B5750]">
                                   {item.categorySlug} · {item.propertyType} · {item.images.length}{' '}
                                   media · {item.advertiserRole?.replace(/_/g, ' ') || 'owner'}
                                 </p>
                               </div>
                             </div>
                           </td>
-                        <td className="py-3 pr-4 text-xs text-[#4F5B54]">{item.cityName}</td>
+                        <td className="py-3 pr-4 text-xs text-[#4B5750]">{item.cityName}</td>
                         <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#141A17]">
                           {formatMinorUnitsMoney(item.priceMinorUnits, item.currency, language)}
                         </td>
@@ -1515,21 +1543,21 @@ export function AdminConsole({
                             <button
                               type="button"
                               onClick={() => setInspectingListing(item)}
-                              className="rounded-md border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs font-semibold text-[#141A17]"
+                              className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs font-semibold text-[#141A17]"
                             >
                               Inspect
                             </button>
                             <button
                               type="button"
                               onClick={() => handleModerateListing(item.id, 'approved', false)}
-                              className="rounded-md bg-[#0F3D2E] px-2.5 py-1 text-xs font-semibold text-white"
+                              className="rounded-md bg-[#14532D] px-2.5 py-1 text-xs font-semibold text-white"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
                               onClick={() => handleModerateListing(item.id, 'approved', true)}
-                              className="rounded-md bg-[#B68D40] px-2.5 py-1 text-xs font-semibold text-[#141A17]"
+                              className="rounded-md bg-[#F28C28] px-2.5 py-1 text-xs font-semibold text-[#141A17]"
                             >
                               Feature
                             </button>
@@ -1566,10 +1594,10 @@ export function AdminConsole({
 
             {inspectingListing && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2DFD7] bg-white p-6 space-y-4">
+                <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="font-mono text-xs text-[#4F5B54]">
+                      <p className="font-mono text-xs text-[#4B5750]">
                         {inspectingListing.moderationStatus} · {inspectingListing.categorySlug} · {inspectingListing.propertyType}
                       </p>
                       <h4 className="font-display text-xl font-bold text-[#141A17]">
@@ -1579,35 +1607,35 @@ export function AdminConsole({
                     <button
                       type="button"
                       onClick={() => setInspectingListing(null)}
-                      className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold"
+                      className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold"
                     >
                       Close
                     </button>
                   </div>
 
-                  <p className="text-sm text-[#4F5B54]">{inspectingListing.description}</p>
+                  <p className="text-sm text-[#4B5750]">{inspectingListing.description}</p>
 
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs sm:grid-cols-4">
                     <div>
-                      <span className="text-[#4F5B54]">Price</span>
-                      <p className="mt-0.5 font-mono font-bold text-[#0F3D2E]">
+                      <span className="text-[#4B5750]">Price</span>
+                      <p className="mt-0.5 font-mono font-bold text-[#14532D]">
                         {formatMinorUnitsMoney(inspectingListing.priceMinorUnits, inspectingListing.currency, language)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#4F5B54]">Location</span>
+                      <span className="text-[#4B5750]">Location</span>
                       <p className="mt-0.5 font-semibold text-[#141A17]">
                         {inspectingListing.neighbourhood ? `${inspectingListing.neighbourhood}, ` : ''}{inspectingListing.cityName}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#4F5B54]">Condition</span>
+                      <span className="text-[#4B5750]">Condition</span>
                       <p className="mt-0.5 font-semibold text-[#141A17]">
                         {inspectingListing.propertyCondition || 'good'}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#4F5B54]">Advertiser</span>
+                      <span className="text-[#4B5750]">Advertiser</span>
                       <p className="mt-0.5 font-semibold text-[#141A17]">
                         {inspectingListing.advertiser?.fullName || 'Owner'} ({inspectingListing.advertiserRole || 'owner'})
                       </p>
@@ -1619,11 +1647,11 @@ export function AdminConsole({
                       Submitted Photos & Videos ({inspectingListing.images.length})
                     </p>
                     {inspectingListing.images.length === 0 ? (
-                      <p className="mt-1 text-xs text-[#4F5B54]">No media uploaded with this submission.</p>
+                      <p className="mt-1 text-xs text-[#4B5750]">No media uploaded with this submission.</p>
                     ) : (
                       <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
                         {inspectingListing.images.map((m) => (
-                          <div key={m.id} className="overflow-hidden rounded-lg border border-[#E2DFD7] bg-[#141A17]">
+                          <div key={m.id} className="overflow-hidden rounded-lg border border-[#E2E4DF] bg-[#141A17]">
                             {m.mediaType === 'video' ? (
                               m.publicUrl ? (
                                 <video src={m.publicUrl} controls className="h-32 w-full object-cover" />
@@ -1645,7 +1673,7 @@ export function AdminConsole({
 
                   {/* Phase 5 Category Specifications Inspection */}
                   {(inspectingListing.saleDetails || inspectingListing.landSpec || inspectingListing.commercialSpec) && (
-                    <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs space-y-2">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs space-y-2">
                       <p className="font-semibold text-[#141A17]">Phase 5 Sales / Land / Commercial Specifications</p>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {inspectingListing.landSpec && (
@@ -1676,24 +1704,27 @@ export function AdminConsole({
                   )}
 
                   {/* Admin-Only Private Supporting Documents */}
-                  <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs space-y-2">
+                  <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs space-y-2">
                     <p className="font-semibold text-[#141A17]">
                       Private Supporting Documents ({inspectHistory?.documents.length ?? inspectingListing.documentsCount ?? 0})
                     </p>
                     {!inspectHistory ? (
-                      <p className="text-[#4F5B54]">Loading private documents & moderation history...</p>
+                      <RentcamSectionLoader
+                        label="Loading private documents & moderation history…"
+                        compact
+                      />
                     ) : inspectHistory.documents.length === 0 ? (
-                      <p className="text-[#4F5B54]">No private supporting documents attached to this listing.</p>
+                      <p className="text-[#4B5750]">No private supporting documents attached to this listing.</p>
                     ) : (
                       <div className="space-y-2">
                         {inspectHistory.documents.map((doc) => (
                           <div
                             key={doc.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2DFD7] bg-white px-3 py-2"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E4DF] bg-white px-3 py-2"
                           >
                             <div>
                               <p className="font-semibold text-[#141A17]">{doc.title}</p>
-                              <p className="text-[11px] text-[#4F5B54]">
+                              <p className="text-[11px] text-[#4B5750]">
                                 {doc.documentType} · {doc.mimeType} · {Math.round(doc.fileSizeBytes / 1024)} KB ·{' '}
                                 <span className="font-mono">{doc.reviewStatus}</span>
                               </p>
@@ -1703,7 +1734,7 @@ export function AdminConsole({
                                 href={doc.signedUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="rounded-md bg-[#0F3D2E] px-3 py-1.5 text-[11px] font-semibold text-white"
+                                className="rounded-md bg-[#14532D] px-3 py-1.5 text-[11px] font-semibold text-white"
                               >
                                 Inspect Private Doc (15m Signed URL)
                               </a>
@@ -1714,11 +1745,11 @@ export function AdminConsole({
                     )}
 
                     {inspectHistory && inspectHistory.moderationHistory.length > 0 && (
-                      <div className="border-t border-[#E2DFD7] pt-3">
+                      <div className="border-t border-[#E2E4DF] pt-3">
                         <p className="font-semibold text-[#141A17]">Moderation History</p>
                         <ul className="mt-1 space-y-1">
                           {inspectHistory.moderationHistory.map((h) => (
-                            <li key={h.id} className="font-mono text-[11px] text-[#4F5B54]">
+                            <li key={h.id} className="font-mono text-[11px] text-[#4B5750]">
                               {new Date(h.created_at).toLocaleString()} · {h.action} ({h.from_status || '—'} → {h.to_status})
                               {h.notes ? ` — ${h.notes}` : ''}
                             </li>
@@ -1735,21 +1766,21 @@ export function AdminConsole({
 
         {activeSection === 'settings' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
               <h3 className="font-display text-lg font-semibold text-[#141A17]">
                 Platform Localization & Currency Configuration
               </h3>
               <div className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-                <div className="border-t border-[#EFECE6] pt-3">
-                  <p className="text-xs text-[#4F5B54]">Launch Country</p>
+                <div className="border-t border-[#EFEFEA] pt-3">
+                  <p className="text-xs text-[#4B5750]">Launch Country</p>
                   <p className="mt-1 font-semibold text-[#141A17]">Cameroon (CM · {CAMEROON_REGIONS.length} regions)</p>
                 </div>
-                <div className="border-t border-[#EFECE6] pt-3">
-                  <p className="text-xs text-[#4F5B54]">Default Currency</p>
+                <div className="border-t border-[#EFEFEA] pt-3">
+                  <p className="text-xs text-[#4B5750]">Default Currency</p>
                   <p className="mt-1 font-mono font-semibold text-[#141A17]">XAF (FCFA · 0 minor units)</p>
                 </div>
-                <div className="border-t border-[#EFECE6] pt-3">
-                  <p className="text-xs text-[#4F5B54]">Payment Rails Prepared</p>
+                <div className="border-t border-[#EFEFEA] pt-3">
+                  <p className="text-xs text-[#4B5750]">Payment Rails Prepared</p>
                   <p className="mt-1 font-semibold text-[#141A17]">
                     {PAYMENT_READINESS_PROVIDERS.map((p) => p.name).join(', ')}
                   </p>
@@ -1757,18 +1788,18 @@ export function AdminConsole({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
               <h3 className="font-display text-lg font-semibold text-[#141A17]">
                 Expand Cameroon Marketplace Cities
               </h3>
-              <p className="mt-1 text-xs text-[#4F5B54]">
+              <p className="mt-1 text-xs text-[#4B5750]">
                 Add new active Cameroon cities via <code className="font-mono">/api/admin/locations/cities</code>.
               </p>
               <form onSubmit={handleCreateCity} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
                 <select
                   value={newCityRegion}
                   onChange={(e) => setNewCityRegion(e.target.value)}
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 >
                   {CAMEROON_REGIONS.map((r) => (
                     <option key={r.code} value={r.code}>
@@ -1782,14 +1813,14 @@ export function AdminConsole({
                   value={newCityNameEn}
                   onChange={(e) => setNewCityNameEn(e.target.value)}
                   placeholder="City name (EN)"
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={newCityNameFr}
                   onChange={(e) => setNewCityNameFr(e.target.value)}
                   placeholder="City name (FR)"
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 />
                 <input
                   type="text"
@@ -1797,26 +1828,26 @@ export function AdminConsole({
                   value={newCitySlug}
                   onChange={(e) => setNewCitySlug(e.target.value)}
                   placeholder="slug-kebab-case"
-                  className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs"
+                  className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs"
                 />
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843] sm:col-span-4 sm:w-fit"
+                  className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] sm:col-span-4 sm:w-fit"
                 >
                   Add City
                 </button>
               </form>
               {cityCreateFeedback && (
-                <p className="mt-2 text-xs font-semibold text-[#0F3D2E]">{cityCreateFeedback}</p>
+                <p className="mt-2 text-xs font-semibold text-[#14532D]">{cityCreateFeedback}</p>
               )}
             </div>
 
             {isSuperAdmin && (
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   Super Admin Role Assignment
                 </h3>
-                <p className="mt-1 text-xs text-[#4F5B54]">
+                <p className="mt-1 text-xs text-[#4B5750]">
                   Trusted server operation via <code className="font-mono">/api/admin/roles/assign</code>. Logged to immutable audit_logs.
                 </p>
                 <form onSubmit={handleRoleAssign} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1826,12 +1857,12 @@ export function AdminConsole({
                     value={targetUserId}
                     onChange={(e) => setTargetUserId(e.target.value)}
                     placeholder="Target user UUID"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs text-[#141A17]"
                   />
                   <select
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value as AppRole)}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                   >
                     <option value="regular_user">regular_user</option>
                     <option value="property_owner">property_owner</option>
@@ -1847,39 +1878,39 @@ export function AdminConsole({
                     value={assignReason}
                     onChange={(e) => setAssignReason(e.target.value)}
                     placeholder="Audit reason"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843] sm:col-span-3 sm:w-fit"
+                    className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] sm:col-span-3 sm:w-fit"
                   >
                     Assign Role
                   </button>
                 </form>
-                {assignResult && <p className="mt-3 text-xs font-medium text-[#0F3D2E]">{assignResult}</p>}
+                {assignResult && <p className="mt-3 text-xs font-medium text-[#14532D]">{assignResult}</p>}
               </div>
             )}
           </div>
         )}
 
         {activeSection === 'guesthouses' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div>
               <h3 className="font-display text-lg font-semibold text-[#141A17]">
                 {t.admin.navItems.guesthouses}
               </h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Registered guesthouses and short-stay operations synced from Phase 3–4 listings. Only approved guesthouses are publicly bookable.
               </p>
             </div>
 
             {adminGuesthouses.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">No guesthouses registered yet.</p>
+              <p className="text-sm text-[#4B5750]">No guesthouses registered yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Guesthouse</th>
                       <th className="py-2.5 pr-4 font-medium">City</th>
                       <th className="py-2.5 pr-4 font-medium">Room Types</th>
@@ -1887,23 +1918,23 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Approval</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {adminGuesthouses.map((gh) => (
                       <tr key={gh.id}>
                         <td className="py-3 pr-4">
                           <p className="font-semibold text-[#141A17]">{gh.name}</p>
-                          <p className="text-xs text-[#4F5B54]">
+                          <p className="text-xs text-[#4B5750]">
                             {gh.guesthouseType.replace(/_/g, ' ')} · {gh.advertiser?.fullName || 'Operator'}
                           </p>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-[#4F5B54]">
+                        <td className="py-3 pr-4 text-xs text-[#4B5750]">
                           {gh.neighbourhood ? `${gh.neighbourhood}, ` : ''}
                           {gh.cityName}
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#141A17]">
                           {gh.roomTypes?.length ?? gh.roomTypesCount ?? 0}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#0F3D2E]">
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#14532D]">
                           {gh.startingNightlyRateMinorUnits !== null
                             ? formatMinorUnitsMoney(gh.startingNightlyRateMinorUnits, gh.defaultCurrency, language)
                             : '—'}
@@ -1921,13 +1952,13 @@ export function AdminConsole({
         )}
 
         {activeSection === 'reservations' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   {t.admin.navItems.reservations}
                 </h3>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Live guest stay bookings and request statuses across all Cameroon guesthouses.
                 </p>
               </div>
@@ -1940,8 +1971,8 @@ export function AdminConsole({
                       onClick={() => setResStatusFilter(st)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                         resStatusFilter === st
-                          ? 'bg-[#0F3D2E] text-white'
-                          : 'bg-[#F7F6F2] text-[#4F5B54]'
+                          ? 'bg-[#14532D] text-white'
+                          : 'bg-[#F7F7F5] text-[#4B5750]'
                       }`}
                     >
                       {st}
@@ -1952,14 +1983,14 @@ export function AdminConsole({
             </div>
 
             {adminReservations.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">
+              <p className="text-sm text-[#4B5750]">
                 No reservations found for filter "{resStatusFilter}".
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Reference & Guest</th>
                       <th className="py-2.5 pr-4 font-medium">Guesthouse & Room</th>
                       <th className="py-2.5 pr-4 font-medium">Stay Dates</th>
@@ -1967,27 +1998,27 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {adminReservations.map((r) => (
                       <tr key={r.id}>
                         <td className="py-3 pr-4">
                           <p className="font-mono text-xs font-semibold text-[#141A17]">
                             {r.bookingReference || r.id.slice(0, 8)}
                           </p>
-                          <p className="text-xs text-[#4F5B54]">
+                          <p className="text-xs text-[#4B5750]">
                             {r.guestContactName || r.guestContactEmail || 'Guest'}
                           </p>
                         </td>
                         <td className="py-3 pr-4 text-xs">
                           <p className="font-semibold text-[#141A17]">{r.guesthouseName}</p>
-                          <p className="text-[#4F5B54]">
+                          <p className="text-[#4B5750]">
                             {r.roomTypeName} · {r.roomsRequested} room(s)
                           </p>
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4F5B54]">
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4B5750]">
                           {r.checkInDate} → {r.checkOutDate} ({r.nightsCount}n)
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs font-bold tabular-nums text-[#0F3D2E]">
+                        <td className="py-3 pr-4 font-mono text-xs font-bold tabular-nums text-[#14532D]">
                           {formatMinorUnitsMoney(r.totalMinorUnits, r.currency, language)}
                         </td>
                         <td className="py-3 text-right font-mono text-xs font-semibold text-[#141A17]">
@@ -2004,26 +2035,26 @@ export function AdminConsole({
 
         {activeSection === 'reports' && (
           <div className="space-y-6">
-            <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   Reported Listings Triage Queue
                 </h3>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Review user-submitted fraud, duplicate listing, or misleading pricing reports. Resolving can suspend or request corrections immediately.
                 </p>
               </div>
 
               {reportFeedback && (
-                <p className="rounded-lg bg-[#EEF5F1] p-3 text-xs font-semibold text-[#0F3D2E]">{reportFeedback}</p>
+                <p className="rounded-lg bg-[#ECF5EF] p-3 text-xs font-semibold text-[#14532D]">{reportFeedback}</p>
               )}
 
               {adminReports.length === 0 ? (
-                <p className="text-sm text-[#4F5B54]">No property reports filed.</p>
+                <p className="text-sm text-[#4B5750]">No property reports filed.</p>
               ) : (
                 <div className="space-y-3">
                   {adminReports.map((rep) => (
-                    <div key={rep.id} className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-2.5">
+                    <div key={rep.id} className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-2.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="font-mono text-[11px] font-semibold uppercase text-[#B45309]">
@@ -2032,14 +2063,14 @@ export function AdminConsole({
                           <h4 className="font-display text-sm font-bold text-[#141A17]">
                             {rep.propertyTitle} ({rep.propertyCity})
                           </h4>
-                          <p className="text-xs text-[#4F5B54]">
+                          <p className="text-xs text-[#4B5750]">
                             Reported by {rep.reporterName} · Listing status:{' '}
                             <span className="font-mono">{rep.propertyModerationStatus}</span> ·{' '}
                             {new Date(rep.createdAt).toLocaleString()}
                           </p>
                           {rep.details && <p className="mt-1 text-xs text-[#141A17]">{rep.details}</p>}
                           {rep.resolutionNotes && (
-                            <p className="mt-1 text-xs text-[#0F3D2E]">
+                            <p className="mt-1 text-xs text-[#14532D]">
                               Resolution: {rep.resolutionAction} — {rep.resolutionNotes}
                             </p>
                           )}
@@ -2047,7 +2078,7 @@ export function AdminConsole({
                       </div>
 
                       {(rep.status === 'open' || rep.status === 'reviewing') && (
-                        <div className="space-y-2 border-t border-[#E2DFD7] pt-2.5">
+                        <div className="space-y-2 border-t border-[#E2E4DF] pt-2.5">
                           <input
                             type="text"
                             value={reportResolutionNotes[rep.id] ?? ''}
@@ -2055,7 +2086,7 @@ export function AdminConsole({
                               setReportResolutionNotes((prev) => ({ ...prev, [rep.id]: e.target.value }))
                             }
                             placeholder="Resolution notes (min 5 chars)..."
-                            className="w-full rounded-md border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs"
+                            className="w-full rounded-md border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs"
                           />
                           <div className="flex flex-wrap gap-1.5">
                             <button
@@ -2082,7 +2113,7 @@ export function AdminConsole({
                             <button
                               type="button"
                               onClick={() => handleResolveReport(rep.id, 'dismissed', 'dismissed')}
-                              className="rounded-md border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                              className="rounded-md border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                             >
                               Dismiss Report
                             </button>
@@ -2095,36 +2126,36 @@ export function AdminConsole({
               )}
             </div>
 
-            <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   Suspected Duplicate Listing Clusters
                 </h3>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Automatically flagged listings sharing city, property type, ±10% asking price, and overlapping titles.
                 </p>
               </div>
 
               {duplicateClusters.length === 0 ? (
-                <p className="text-sm text-[#4F5B54]">No suspected duplicate clusters detected.</p>
+                <p className="text-sm text-[#4B5750]">No suspected duplicate clusters detected.</p>
               ) : (
                 <div className="space-y-3">
                   {duplicateClusters.map((cluster) => (
-                    <div key={cluster.clusterKey} className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-2">
-                      <p className="font-mono text-xs font-semibold text-[#0F3D2E]">
+                    <div key={cluster.clusterKey} className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-2">
+                      <p className="font-mono text-xs font-semibold text-[#14532D]">
                         {cluster.citySlug} · {cluster.propertyType} · {cluster.listings.length} matching listings
                       </p>
-                      <div className="divide-y divide-[#E2DFD7] rounded-lg border border-[#E2DFD7] bg-white">
+                      <div className="divide-y divide-[#E2E4DF] rounded-lg border border-[#E2E4DF] bg-white">
                         {cluster.listings.map((item) => (
                           <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
                             <div>
                               <p className="font-semibold text-[#141A17]">{item.title}</p>
-                              <p className="text-[#4F5B54]">
+                              <p className="text-[#4B5750]">
                                 {item.ownerName} · <span className="font-mono">{item.moderationStatus}</span>
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-[#0F3D2E]">
+                              <span className="font-mono font-bold text-[#14532D]">
                                 {formatMinorUnitsMoney(item.priceMinorUnits, 'XAF', language)}
                               </span>
                               {item.moderationStatus !== 'suspended' && (
@@ -2159,37 +2190,37 @@ export function AdminConsole({
           <div className="space-y-6">
             {/* Audit Summary Counters */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                <p className="text-[11px] font-medium text-[#4F5B54]">Total Audited</p>
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                <p className="text-[11px] font-medium text-[#4B5750]">Total Audited</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#141A17]">
                   {locAuditSummary?.total ?? 0}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                <p className="text-[11px] font-medium text-[#0F3D2E]">Verified Pins</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-[#0F3D2E]">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                <p className="text-[11px] font-medium text-[#14532D]">Verified Pins</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-[#14532D]">
                   {locAuditSummary?.verified ?? 0}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                <p className="text-[11px] font-medium text-[#4F5B54]">Unverified</p>
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                <p className="text-[11px] font-medium text-[#4B5750]">Unverified</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#141A17]">
                   {locAuditSummary?.unverified ?? 0}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <p className="text-[11px] font-medium text-[#B45309]">Missing Coords</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#B45309]">
                   {locAuditSummary?.missing ?? 0}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <p className="text-[11px] font-medium text-[#B91C1C]">Invalid / Flagged</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#B91C1C]">
                   {(locAuditSummary?.invalid ?? 0) + (locAuditSummary?.flagged ?? 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <p className="text-[11px] font-medium text-[#991B1B]">City / Bounds Mismatch</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#991B1B]">
                   {locAuditSummary?.mismatch ?? 0}
@@ -2198,8 +2229,139 @@ export function AdminConsole({
             </div>
 
             {locSaveFeedback && (
-              <div className="rounded-xl border border-[#0F3D2E]/25 bg-[#EEF5F1] px-4 py-3 text-xs font-semibold text-[#0F3D2E]">
+              <div className="rounded-xl border border-[#14532D]/25 bg-[#ECF5EF] px-4 py-3 text-xs font-semibold text-[#14532D]">
                 {locSaveFeedback}
+              </div>
+            )}
+
+            {/* Global Interactive Admin Property Locations Map */}
+            {(() => {
+              const quarterNorm = normalizeGeoText(locMapQuarterFilter);
+              const mapScopedListings = locAuditListings.filter((item) => {
+                if (locMapCityFilter && item.citySlug !== locMapCityFilter) return false;
+                if (quarterNorm && !normalizeGeoText(item.neighbourhood).includes(quarterNorm)) return false;
+                if (locMapStatusFilter && item.moderationStatus !== locMapStatusFilter) return false;
+                if (locAuditFilter === 'verified') return item.coordinateStatus === 'verified' && !item.auditFinding;
+                if (locAuditFilter === 'missing') return item.coordinateStatus === 'missing' || item.latitude === null;
+                if (locAuditFilter === 'invalid_mismatch') {
+                  return (
+                    item.coordinateStatus === 'invalid' ||
+                    item.coordinateStatus === 'flagged' ||
+                    item.auditFinding?.issueCode === 'invalid_coordinates' ||
+                    item.auditFinding?.issueCode === 'outside_country_bounds' ||
+                    item.auditFinding?.issueCode === 'city_mismatch'
+                  );
+                }
+                if (locAuditFilter === 'issues') return Boolean(item.auditFinding) || item.coordinateStatus !== 'verified';
+                return true;
+              });
+              const cityOptions = Array.from(new Set(locAuditListings.map((l) => l.citySlug))).filter(Boolean).sort();
+              const validMapListings = mapScopedListings.filter((l) => isValidCoordinatePair(l.latitude, l.longitude));
+
+              return (
+                <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-lg font-semibold text-[#141A17]">
+                        Global Property Locations Map
+                      </h3>
+                      <p className="text-xs text-[#4B5750]">
+                        Showing {validMapListings.length} mapped listing(s) ({mapScopedListings.length - validMapListings.length} missing pin). Click any pin to inspect and correct its submitted location.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={locMapCityFilter}
+                        onChange={(e) => setLocMapCityFilter(e.target.value)}
+                        className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1.5 text-xs font-medium text-[#141A17]"
+                      >
+                        <option value="">All cities</option>
+                        {cityOptions.map((slug) => (
+                          <option key={slug} value={slug}>
+                            {CAMEROON_CITY_CENTROIDS[slug]?.nameEn ?? slug}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={locMapQuarterFilter}
+                        onChange={(e) => setLocMapQuarterFilter(e.target.value)}
+                        placeholder="Filter quarter…"
+                        className="w-36 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1.5 text-xs text-[#141A17]"
+                      />
+                      <select
+                        value={locMapStatusFilter}
+                        onChange={(e) => setLocMapStatusFilter(e.target.value)}
+                        className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1.5 text-xs font-medium text-[#141A17]"
+                      >
+                        <option value="">All statuses</option>
+                        <option value="published">published</option>
+                        <option value="approved">approved</option>
+                        <option value="pending_review">pending_review</option>
+                        <option value="draft">draft</option>
+                        <option value="rejected">rejected</option>
+                      </select>
+                    </div>
+                  </div>
+                  <PropertyMapCanvas
+                    listings={validMapListings}
+                    language={language}
+                    heightClass="h-[340px]"
+                    center={
+                      locMapCityFilter && CAMEROON_CITY_CENTROIDS[locMapCityFilter]
+                        ? CAMEROON_CITY_CENTROIDS[locMapCityFilter]
+                        : CAMEROON_DEFAULT_CENTER
+                    }
+                    zoom={locMapCityFilter ? 12 : CAMEROON_DEFAULT_CENTER.zoom}
+                    adminStatusColors
+                    onSelectPropertyPin={(prop) => {
+                      if (!prop) return;
+                      const match = locAuditListings.find((l) => l.id === prop.id);
+                      if (match) openLocationEditor(match);
+                    }}
+                    ariaLabel="Global Admin Property Locations Map"
+                  />
+                </div>
+              );
+            })()}
+
+            {/* Duplicate / Suspicious Coordinate Clusters Alert */}
+            {locDuplicateCoordGroups.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-[#F28C28]/40 bg-[#FFF5EE] p-5">
+                <div>
+                  <h4 className="font-display text-sm font-bold text-[#9A3412]">
+                    Suspicious Duplicate Location Pins ({locDuplicateCoordGroups.length} cluster(s))
+                  </h4>
+                  <p className="text-xs text-[#9A3412]/80">
+                    Multiple listings share nearly identical coordinates (&le;35 m apart) in the same city. Verify whether they are genuine multi-unit buildings or duplicate submissions.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {locDuplicateCoordGroups.slice(0, 6).map((group) => (
+                    <div key={group.groupKey} className="rounded-lg border border-[#F28C28]/25 bg-white p-3 text-xs">
+                      <p className="font-mono font-semibold text-[#141A17]">
+                        {group.citySlug} · {group.latitude.toFixed(5)}, {group.longitude.toFixed(5)} ({group.listings.length} pins, ≤{group.maxDistanceMeters}m)
+                      </p>
+                      <ul className="mt-1.5 space-y-1">
+                        {group.listings.map((l) => (
+                          <li key={l.id} className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[#4B5750]">{l.title}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const match = locAuditListings.find((item) => item.id === l.id);
+                                if (match) openLocationEditor(match);
+                              }}
+                              className="shrink-0 font-semibold text-[#14532D] hover:text-[#F28C28]"
+                            >
+                              Inspect
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -2207,17 +2369,17 @@ export function AdminConsole({
             {editingLocListing && (
               <form
                 onSubmit={handleSaveLocationCorrection}
-                className="space-y-4 rounded-xl border-2 border-[#0F3D2E] bg-white p-6"
+                className="space-y-4 rounded-xl border-2 border-[#14532D] bg-white p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-[11px] font-semibold uppercase text-[#0F3D2E]">
+                    <p className="font-mono text-[11px] font-semibold uppercase text-[#14532D]">
                       Admin Coordinate Inspector & Pin Correction
                     </p>
                     <h4 className="font-display text-lg font-bold text-[#141A17]">
                       {editingLocListing.title}
                     </h4>
-                    <p className="text-xs text-[#4F5B54]">
+                    <p className="text-xs text-[#4B5750]">
                       {editingLocListing.cityName} ({editingLocListing.regionCode}) · Current status:{' '}
                       <span className="font-mono font-semibold">
                         {editingLocListing.coordinateStatus ?? 'unverified'}
@@ -2232,7 +2394,7 @@ export function AdminConsole({
                   <button
                     type="button"
                     onClick={() => setEditingLocListing(null)}
-                    className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                    className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                   >
                     Cancel
                   </button>
@@ -2261,14 +2423,14 @@ export function AdminConsole({
                       }}
                       ariaLabel="Admin coordinate picker map"
                     />
-                    <p className="mt-1.5 text-[11px] text-[#4F5B54]">
+                    <p className="mt-1.5 text-[11px] text-[#4B5750]">
                       Click anywhere on the map or drag the marker to place the exact verified coordinate (stored internally; public approximate listings remain obfuscated).
                     </p>
                   </div>
 
                   <div className="space-y-3 lg:col-span-5">
                     <div className="grid grid-cols-2 gap-2.5">
-                      <label className="block text-xs font-medium text-[#4F5B54]">
+                      <label className="block text-xs font-medium text-[#4B5750]">
                         Latitude
                         <input
                           type="number"
@@ -2276,10 +2438,10 @@ export function AdminConsole({
                           value={editLat}
                           onChange={(e) => setEditLat(e.target.value)}
                           placeholder="e.g. 3.893800"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs text-[#141A17]"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs text-[#141A17]"
                         />
                       </label>
-                      <label className="block text-xs font-medium text-[#4F5B54]">
+                      <label className="block text-xs font-medium text-[#4B5750]">
                         Longitude
                         <input
                           type="number"
@@ -2287,7 +2449,7 @@ export function AdminConsole({
                           value={editLng}
                           onChange={(e) => setEditLng(e.target.value)}
                           placeholder="e.g. 11.514300"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs text-[#141A17]"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs text-[#141A17]"
                         />
                       </label>
                     </div>
@@ -2301,7 +2463,7 @@ export function AdminConsole({
                             setEditLat(c.lat.toFixed(6));
                             setEditLng(c.lng.toFixed(6));
                           }}
-                          className="rounded-md border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
+                          className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
                         >
                           Snap to {editingLocListing.cityName} Center
                         </button>
@@ -2313,19 +2475,19 @@ export function AdminConsole({
                           setEditLng('');
                           setEditCoordStatus('missing');
                         }}
-                        className="rounded-md border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-[11px] font-semibold text-[#4F5B54]"
+                        className="rounded-md border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-[11px] font-semibold text-[#4B5750]"
                       >
                         Clear Pin (List Only)
                       </button>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <label className="block text-xs font-medium text-[#4F5B54]">
+                      <label className="block text-xs font-medium text-[#4B5750]">
                         Coordinate Status
                         <select
                           value={editCoordStatus}
                           onChange={(e) => setEditCoordStatus(e.target.value as CoordinateStatus)}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 text-xs text-[#141A17]"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 text-xs text-[#141A17]"
                         >
                           <option value="verified">verified</option>
                           <option value="unverified">unverified</option>
@@ -2334,12 +2496,12 @@ export function AdminConsole({
                           <option value="missing">missing</option>
                         </select>
                       </label>
-                      <label className="block text-xs font-medium text-[#4F5B54]">
+                      <label className="block text-xs font-medium text-[#4B5750]">
                         Public Location Visibility
                         <select
                           value={editVisibility}
                           onChange={(e) => setEditVisibility(e.target.value as LocationVisibility)}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 text-xs text-[#141A17]"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 text-xs text-[#141A17]"
                         >
                           <option value="approximate">approximate (Privacy Shield)</option>
                           <option value="exact">exact (Public Pin)</option>
@@ -2348,27 +2510,58 @@ export function AdminConsole({
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <label className="block text-xs font-medium text-[#4F5B54]">
-                        Neighbourhood
+                      <label className="block text-xs font-medium text-[#4B5750]">
+                        Division / Department
                         <input
                           type="text"
-                          value={editNeighbourhood}
-                          onChange={(e) => setEditNeighbourhood(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                          value={editDivision}
+                          onChange={(e) => setEditDivision(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                         />
                       </label>
-                      <label className="block text-xs font-medium text-[#4F5B54]">
-                        Street / Landmark
+                      <label className="block text-xs font-medium text-[#4B5750]">
+                        Subdivision / Municipality
                         <input
                           type="text"
-                          value={editStreetLandmark}
-                          onChange={(e) => setEditStreetLandmark(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                          value={editSubdivision}
+                          onChange={(e) => setEditSubdivision(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                         />
                       </label>
                     </div>
 
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="block text-xs font-medium text-[#4B5750]">
+                        Neighbourhood / Quarter
+                        <input
+                          type="text"
+                          value={editNeighbourhood}
+                          onChange={(e) => setEditNeighbourhood(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium text-[#4B5750]">
+                        Street / Road
+                        <input
+                          type="text"
+                          value={editStreetName}
+                          onChange={(e) => setEditStreetName(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block text-xs font-medium text-[#4B5750]">
+                      Property Address / Landmark
+                      <input
+                        type="text"
+                        value={editStreetLandmark}
+                        onChange={(e) => setEditStreetLandmark(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
+                      />
+                    </label>
+
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Audit Note (Required, min 4 chars)
                       <input
                         type="text"
@@ -2376,14 +2569,14 @@ export function AdminConsole({
                         value={editLocNotes}
                         onChange={(e) => setEditLocNotes(e.target.value)}
                         placeholder="e.g. Verified Bastos pin against site boundary"
-                        className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                        className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                       />
                     </label>
 
                     <button
                       type="submit"
                       disabled={locSaving}
-                      className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-60"
+                      className="w-full rounded-lg bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-60"
                     >
                       {locSaving ? 'Saving Verification...' : 'Save Coordinate Verification'}
                     </button>
@@ -2393,13 +2586,13 @@ export function AdminConsole({
             )}
 
             {/* Audited Property Coordinates Table */}
-            <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-lg font-semibold text-[#141A17]">
                     Property Coordinate Quality & Privacy Audit
                   </h3>
-                  <p className="text-xs text-[#4F5B54]">
+                  <p className="text-xs text-[#4B5750]">
                     Detect missing coordinates, Null Island (0, 0), out-of-country pins, and &gt;65 km city mismatches. Every correction is written to{' '}
                     <code className="font-mono">location_audit_events</code>.
                   </p>
@@ -2420,8 +2613,8 @@ export function AdminConsole({
                       onClick={() => setLocAuditFilter(f.id)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                         locAuditFilter === f.id
-                          ? 'bg-[#0F3D2E] text-white'
-                          : 'bg-[#F7F6F2] text-[#4F5B54]'
+                          ? 'bg-[#14532D] text-white'
+                          : 'bg-[#F7F7F5] text-[#4B5750]'
                       }`}
                     >
                       {f.label}
@@ -2431,7 +2624,11 @@ export function AdminConsole({
               </div>
 
               {(() => {
+                const quarterNorm = normalizeGeoText(locMapQuarterFilter);
                 const filteredLocListings = locAuditListings.filter((item) => {
+                  if (locMapCityFilter && item.citySlug !== locMapCityFilter) return false;
+                  if (quarterNorm && !normalizeGeoText(item.neighbourhood).includes(quarterNorm)) return false;
+                  if (locMapStatusFilter && item.moderationStatus !== locMapStatusFilter) return false;
                   if (locAuditFilter === 'all') return true;
                   if (locAuditFilter === 'verified') return item.coordinateStatus === 'verified' && !item.auditFinding;
                   if (locAuditFilter === 'missing') return item.coordinateStatus === 'missing' || item.latitude === null;
@@ -2449,7 +2646,7 @@ export function AdminConsole({
 
                 if (filteredLocListings.length === 0) {
                   return (
-                    <p className="text-sm text-[#4F5B54]">
+                    <p className="text-sm text-[#4B5750]">
                       No property listings match the "{locAuditFilter}" coordinate audit filter.
                     </p>
                   );
@@ -2459,7 +2656,7 @@ export function AdminConsole({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead>
-                        <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                        <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                           <th className="py-2.5 pr-4 font-medium">Listing & City</th>
                           <th className="py-2.5 pr-4 font-medium">Coordinates</th>
                           <th className="py-2.5 pr-4 font-medium">Visibility / Precision</th>
@@ -2467,22 +2664,29 @@ export function AdminConsole({
                           <th className="py-2.5 text-right font-medium">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#EFECE6]">
+                      <tbody className="divide-y divide-[#EFEFEA]">
                         {filteredLocListings.slice(0, 50).map((item) => (
                           <tr key={item.id}>
                             <td className="py-3 pr-4">
                               <p className="font-semibold text-[#141A17]">{item.title}</p>
-                              <p className="text-xs text-[#4F5B54]">
-                                {item.neighbourhood ? `${item.neighbourhood}, ` : ''}
-                                {item.cityName} ({item.regionCode}) · {item.categorySlug}
+                              <p className="text-xs text-[#4B5750]">
+                                {[item.neighbourhood, item.cityName, item.division, item.subdivision]
+                                  .filter(Boolean)
+                                  .join(', ')}{' '}
+                                ({item.regionCode}) · {item.categorySlug}
                               </p>
+                              {(item.streetName || item.streetOrLandmark || item.address) && (
+                                <p className="text-[11px] text-[#78837C]">
+                                  Submitted: {[item.streetName, item.streetOrLandmark || item.address].filter(Boolean).join(' · ')}
+                                </p>
+                              )}
                             </td>
                             <td className="py-3 pr-4 font-mono text-xs text-[#141A17]">
                               {item.latitude !== null && item.longitude !== null
                                 ? `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`
                                 : '— missing —'}
                             </td>
-                            <td className="py-3 pr-4 font-mono text-xs text-[#4F5B54]">
+                            <td className="py-3 pr-4 font-mono text-xs text-[#4B5750]">
                               {item.locationVisibility ?? 'approximate'} · {item.coordinateStatus ?? 'unverified'}
                             </td>
                             <td className="py-3 pr-4 text-xs">
@@ -2497,14 +2701,14 @@ export function AdminConsole({
                                   {item.auditFinding.message}
                                 </span>
                               ) : (
-                                <span className="font-medium text-[#0F3D2E]">Healthy coordinates</span>
+                                <span className="font-medium text-[#14532D]">Healthy coordinates</span>
                               )}
                             </td>
                             <td className="py-3 text-right">
                               <button
                                 type="button"
                                 onClick={() => openLocationEditor(item)}
-                                className="rounded-md bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#195843]"
+                                className="rounded-md bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
                               >
                                 Inspect / Fix Pin
                               </button>
@@ -2520,14 +2724,14 @@ export function AdminConsole({
 
             {/* Geography Expansion: Countries, Regions, Cities */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <div className="flex items-center gap-2">
-                  <Globe2 className="h-4 w-4 text-[#0F3D2E]" />
+                  <Globe2 className="h-4 w-4 text-[#14532D]" />
                   <h3 className="font-display text-base font-semibold text-[#141A17]">
                     Expand Active Countries (Africa / International)
                   </h3>
                 </div>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Active countries: {managedCountries.length} · Cameroon (CM) remains default launch market.
                 </p>
                 <form onSubmit={handleCreateCountry} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -2537,7 +2741,7 @@ export function AdminConsole({
                     value={newCountryIso}
                     onChange={(e) => setNewCountryIso(e.target.value)}
                     placeholder="ISO (e.g. CI, SN)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs uppercase"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs uppercase"
                   />
                   <input
                     type="text"
@@ -2545,42 +2749,42 @@ export function AdminConsole({
                     value={newCountryNameEn}
                     onChange={(e) => setNewCountryNameEn(e.target.value)}
                     placeholder="Country Name (EN)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                   <input
                     type="text"
                     value={newCountryNameFr}
                     onChange={(e) => setNewCountryNameFr(e.target.value)}
                     placeholder="Country Name (FR)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                   <input
                     type="text"
                     value={newCountryCurrency}
                     onChange={(e) => setNewCountryCurrency(e.target.value)}
                     placeholder="Currency (e.g. XOF)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs uppercase"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs uppercase"
                   />
                   <input
                     type="text"
                     value={newCountryDial}
                     onChange={(e) => setNewCountryDial(e.target.value)}
                     placeholder="Dial Code (e.g. +225)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843]"
+                    className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224]"
                   >
                     Add Country
                   </button>
                 </form>
                 {countryCreateFeedback && (
-                  <p className="text-xs font-semibold text-[#0F3D2E]">{countryCreateFeedback}</p>
+                  <p className="text-xs font-semibold text-[#14532D]">{countryCreateFeedback}</p>
                 )}
               </div>
 
-              <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h3 className="font-display text-base font-semibold text-[#141A17]">
                   Add Regions & Cities ({managedRegions.length} regions · {managedCities.length} cities)
                 </h3>
@@ -2591,7 +2795,7 @@ export function AdminConsole({
                     value={newRegionCountry}
                     onChange={(e) => setNewRegionCountry(e.target.value)}
                     placeholder="Country ISO (CM)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs uppercase"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs uppercase"
                   />
                   <input
                     type="text"
@@ -2599,7 +2803,7 @@ export function AdminConsole({
                     value={newRegionCode}
                     onChange={(e) => setNewRegionCode(e.target.value)}
                     placeholder="Code (e.g. ABJ)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs uppercase"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs uppercase"
                   />
                   <input
                     type="text"
@@ -2607,24 +2811,24 @@ export function AdminConsole({
                     value={newRegionNameEn}
                     onChange={(e) => setNewRegionNameEn(e.target.value)}
                     placeholder="Region EN"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0F3D2E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#195843]"
+                    className="rounded-lg bg-[#14532D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0F4224]"
                   >
                     Add Region
                   </button>
                 </form>
                 {regionCreateFeedback && (
-                  <p className="text-xs font-semibold text-[#0F3D2E]">{regionCreateFeedback}</p>
+                  <p className="text-xs font-semibold text-[#14532D]">{regionCreateFeedback}</p>
                 )}
 
-                <form onSubmit={handleCreateCity} className="grid grid-cols-1 gap-2.5 border-t border-[#EFECE6] pt-3 sm:grid-cols-4">
+                <form onSubmit={handleCreateCity} className="grid grid-cols-1 gap-2.5 border-t border-[#EFEFEA] pt-3 sm:grid-cols-4">
                   <select
                     value={newCityRegion}
                     onChange={(e) => setNewCityRegion(e.target.value)}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   >
                     {CAMEROON_REGIONS.map((r) => (
                       <option key={r.code} value={r.code}>
@@ -2638,7 +2842,7 @@ export function AdminConsole({
                     value={newCityNameEn}
                     onChange={(e) => setNewCityNameEn(e.target.value)}
                     placeholder="City name (EN)"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                   />
                   <input
                     type="text"
@@ -2646,39 +2850,39 @@ export function AdminConsole({
                     value={newCitySlug}
                     onChange={(e) => setNewCitySlug(e.target.value)}
                     placeholder="city-slug"
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg border border-[#0F3D2E] px-3 py-2 text-xs font-semibold text-[#0F3D2E] hover:bg-[#EEF5F1]"
+                    className="rounded-lg border border-[#14532D] px-3 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#ECF5EF]"
                   >
                     Add City
                   </button>
                 </form>
                 {cityCreateFeedback && (
-                  <p className="text-xs font-semibold text-[#0F3D2E]">{cityCreateFeedback}</p>
+                  <p className="text-xs font-semibold text-[#14532D]">{cityCreateFeedback}</p>
                 )}
               </div>
             </div>
 
             {/* Location Reports & Audit Events */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h3 className="font-display text-base font-semibold text-[#141A17]">
                   Wrong Location / Coordinate Reports ({locAuditReports.length})
                 </h3>
                 {locAuditReports.length === 0 ? (
-                  <p className="text-xs text-[#4F5B54]">
+                  <p className="text-xs text-[#4B5750]">
                     No location-specific property reports submitted yet.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {locAuditReports.map((rep) => (
-                      <div key={rep.id} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs">
+                      <div key={rep.id} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs">
                         <p className="font-mono font-semibold text-[#B45309]">
                           {rep.reason.replace(/_/g, ' ')} · {rep.status}
                         </p>
-                        <p className="mt-0.5 text-[#4F5B54]">
+                        <p className="mt-0.5 text-[#4B5750]">
                           Listing ID: <span className="font-mono">{rep.property_id}</span>
                         </p>
                         {rep.details && <p className="mt-1 text-[#141A17]">{rep.details}</p>}
@@ -2688,20 +2892,20 @@ export function AdminConsole({
                 )}
               </div>
 
-              <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h3 className="font-display text-base font-semibold text-[#141A17]">
                   Recent Location Audit Trail ({locAuditEvents.length})
                 </h3>
                 {locAuditEvents.length === 0 ? (
-                  <p className="text-xs text-[#4F5B54]">No coordinate audit events recorded yet.</p>
+                  <p className="text-xs text-[#4B5750]">No coordinate audit events recorded yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {locAuditEvents.slice(0, 10).map((ev) => (
-                      <div key={ev.id} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs">
-                        <p className="font-mono font-semibold text-[#0F3D2E]">
+                      <div key={ev.id} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs">
+                        <p className="font-mono font-semibold text-[#14532D]">
                           {ev.action} ({ev.previous_status ?? '—'} → {ev.new_status})
                         </p>
-                        <p className="mt-0.5 text-[#4F5B54]">
+                        <p className="mt-0.5 text-[#4B5750]">
                           {ev.notes || 'No notes'} · {new Date(ev.created_at).toLocaleString()}
                         </p>
                       </div>
@@ -2715,38 +2919,38 @@ export function AdminConsole({
 
         {activeSection === 'analytics' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-[#0F3D2E]" />
+                <BarChart3 className="h-5 w-5 text-[#14532D]" />
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   Platform Analytics & Operational Throughput
                 </h3>
               </div>
-              <p className="mt-1 text-xs text-[#4F5B54]">
+              <p className="mt-1 text-xs text-[#4B5750]">
                 Real-time marketplace metrics aggregated across profiles, listings, hospitality, and Trust & Safety queues.
               </p>
 
               <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Published Listings</p>
-                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0F3D2E]">
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Published Listings</p>
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#14532D]">
                     {analytics?.publishedListings ?? 0}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Pending Review Queue</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Pending Review Queue</p>
                   <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#B45309]">
                     {analytics?.pendingListings ?? 0}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Viewing Requests</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Viewing Requests</p>
                   <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
                     {adminViewings.length}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Purchase Offers</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Purchase Offers</p>
                   <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
                     {adminOffers.length}
                   </p>
@@ -2754,30 +2958,30 @@ export function AdminConsole({
               </div>
 
               <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div className="rounded-xl border border-[#E2DFD7] p-4">
+                <div className="rounded-xl border border-[#E2E4DF] p-4">
                   <p className="text-xs font-semibold text-[#141A17]">Verified Map Pins</p>
-                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#0F3D2E]">
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#14532D]">
                     {locAuditSummary?.verified ?? 0} / {locAuditSummary?.total ?? 0}
                   </p>
-                  <p className="mt-1 text-[11px] text-[#4F5B54]">
+                  <p className="mt-1 text-[11px] text-[#4B5750]">
                     {locAuditSummary?.mismatch ?? 0} city mismatches flagged
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] p-4">
+                <div className="rounded-xl border border-[#E2E4DF] p-4">
                   <p className="text-xs font-semibold text-[#141A17]">Messaging Volume</p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#141A17]">
                     {messagesOversight?.stats.totalConversations ?? 0} threads
                   </p>
-                  <p className="mt-1 text-[11px] text-[#4F5B54]">
+                  <p className="mt-1 text-[11px] text-[#4B5750]">
                     {messagesOversight?.stats.totalMessages ?? 0} total messages stored
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] p-4">
+                <div className="rounded-xl border border-[#E2E4DF] p-4">
                   <p className="text-xs font-semibold text-[#141A17]">Hospitality & Stays</p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#141A17]">
                     {analytics?.guesthouses ?? 0} guesthouses
                   </p>
-                  <p className="mt-1 text-[11px] text-[#4F5B54]">
+                  <p className="mt-1 text-[11px] text-[#4B5750]">
                     {analytics?.reservations ?? 0} reservations tracked
                   </p>
                 </div>
@@ -2787,26 +2991,26 @@ export function AdminConsole({
         )}
 
         {activeSection === 'viewings' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-[#141A17]">
-                  <Calendar className="h-5 w-5 text-[#0F3D2E]" />
+                  <Calendar className="h-5 w-5 text-[#14532D]" />
                   <span>Viewing Appointments Oversight ({adminViewings.length})</span>
                 </h3>
-                <p className="text-xs text-[#4F5B54]">
+                <p className="text-xs text-[#4B5750]">
                   Scheduled property viewings across buyers, tenants, owners, and agencies in Africa/Douala time.
                 </p>
               </div>
             </div>
 
             {adminViewings.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">No viewing appointments recorded yet.</p>
+              <p className="text-sm text-[#4B5750]">No viewing appointments recorded yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Property</th>
                       <th className="py-2.5 pr-4 font-medium">Buyer / Tenant</th>
                       <th className="py-2.5 pr-4 font-medium">Seller / Agency</th>
@@ -2814,19 +3018,19 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {adminViewings.map((v) => (
                       <tr key={v.id}>
                         <td className="py-3 pr-4">
                           <p className="font-semibold text-[#141A17]">{v.propertyTitle}</p>
-                          <p className="text-xs text-[#4F5B54]">{v.propertyCity}</p>
+                          <p className="text-xs text-[#4B5750]">{v.propertyCity}</p>
                         </td>
                         <td className="py-3 pr-4 text-xs text-[#141A17]">{v.buyerName}</td>
-                        <td className="py-3 pr-4 text-xs text-[#4F5B54]">{v.sellerName}</td>
-                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4F5B54]">
+                        <td className="py-3 pr-4 text-xs text-[#4B5750]">{v.sellerName}</td>
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4B5750]">
                           {v.preferredDate} · {v.preferredTime}
                         </td>
-                        <td className="py-3 text-right font-mono text-xs font-semibold text-[#0F3D2E]">
+                        <td className="py-3 text-right font-mono text-xs font-semibold text-[#14532D]">
                           {v.status}
                         </td>
                       </tr>
@@ -2839,24 +3043,24 @@ export function AdminConsole({
         )}
 
         {activeSection === 'offers' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div>
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-[#141A17]">
-                <Gavel className="h-5 w-5 text-[#0F3D2E]" />
+                <Gavel className="h-5 w-5 text-[#14532D]" />
                 <span>Purchase Offers Oversight ({adminOffers.length})</span>
               </h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Audit-logged purchase offers, counter-offers, and acceptances for houses, apartments, land, and commercial sales.
               </p>
             </div>
 
             {adminOffers.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">No purchase offers submitted yet.</p>
+              <p className="text-sm text-[#4B5750]">No purchase offers submitted yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2DFD7] text-xs text-[#4F5B54]">
+                    <tr className="border-b border-[#E2E4DF] text-xs text-[#4B5750]">
                       <th className="py-2.5 pr-4 font-medium">Property</th>
                       <th className="py-2.5 pr-4 font-medium">Buyer → Seller</th>
                       <th className="py-2.5 pr-4 font-medium">Offer Amount</th>
@@ -2864,17 +3068,17 @@ export function AdminConsole({
                       <th className="py-2.5 text-right font-medium">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFECE6]">
+                  <tbody className="divide-y divide-[#EFEFEA]">
                     {adminOffers.map((o) => (
                       <tr key={o.id}>
                         <td className="py-3 pr-4">
                           <p className="font-semibold text-[#141A17]">{o.propertyTitle}</p>
-                          <p className="text-xs text-[#4F5B54]">{o.propertyCity}</p>
+                          <p className="text-xs text-[#4B5750]">{o.propertyCity}</p>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-[#4F5B54]">
+                        <td className="py-3 pr-4 text-xs text-[#4B5750]">
                           {o.buyerName} → {o.sellerName}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs font-bold tabular-nums text-[#0F3D2E]">
+                        <td className="py-3 pr-4 font-mono text-xs font-bold tabular-nums text-[#14532D]">
                           {formatMinorUnitsMoney(o.offerAmountMinorUnits, o.currency, language)}
                           {o.counterAmountMinorUnits !== null && (
                             <span className="block text-[11px] font-medium text-[#B45309]">
@@ -2882,7 +3086,7 @@ export function AdminConsole({
                             </span>
                           )}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4F5B54]">
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4B5750]">
                           {formatMinorUnitsMoney(o.propertyAskingPriceMinorUnits, o.currency, language)}
                         </td>
                         <td className="py-3 text-right font-mono text-xs font-semibold text-[#141A17]">
@@ -2898,34 +3102,34 @@ export function AdminConsole({
         )}
 
         {activeSection === 'moderationHistory' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div>
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-[#141A17]">
-                <History className="h-5 w-5 text-[#0F3D2E]" />
+                <History className="h-5 w-5 text-[#14532D]" />
                 <span>Listing Moderation History ({moderationHistory.length})</span>
               </h3>
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Immutable decision log across property approvals, correction requests, rejections, and suspensions.
               </p>
             </div>
 
             {moderationHistory.length === 0 ? (
-              <p className="text-sm text-[#4F5B54]">No moderation actions recorded yet.</p>
+              <p className="text-sm text-[#4B5750]">No moderation actions recorded yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {moderationHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs"
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3.5 text-xs"
                   >
                     <div>
                       <p className="font-semibold text-[#141A17]">
                         {item.propertyTitle} ({item.propertyCity})
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#0F3D2E]">
+                      <p className="mt-0.5 font-mono text-[11px] text-[#14532D]">
                         {item.action} · {item.fromStatus ?? '—'} → {item.toStatus} · by {item.actorName}
                       </p>
-                      {item.notes && <p className="mt-1 text-[#4F5B54]">{item.notes}</p>}
+                      {item.notes && <p className="mt-1 text-[#4B5750]">{item.notes}</p>}
                     </div>
                     <span className="font-mono text-[11px] tabular-nums text-[#78837C]">
                       {new Date(item.createdAt).toLocaleString()}
@@ -2939,26 +3143,26 @@ export function AdminConsole({
 
         {activeSection === 'messagesOversight' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-[#141A17]">
-                <MessageSquare className="h-5 w-5 text-[#0F3D2E]" />
+                <MessageSquare className="h-5 w-5 text-[#14532D]" />
                 <span>Messaging Oversight & Reported Content</span>
               </h3>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Active Conversations</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Active Conversations</p>
                   <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#141A17]">
                     {messagesOversight?.stats.totalConversations ?? 0}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Messages Exchanged</p>
-                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0F3D2E]">
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Messages Exchanged</p>
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#14532D]">
                     {messagesOversight?.stats.totalMessages ?? 0}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <p className="text-xs text-[#4F5B54]">Reported Messages</p>
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
+                  <p className="text-xs text-[#4B5750]">Reported Messages</p>
                   <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#B91C1C]">
                     {messagesOversight?.stats.reportedMessagesCount ?? 0}
                   </p>
@@ -2967,39 +3171,39 @@ export function AdminConsole({
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h4 className="font-display text-base font-semibold text-[#141A17]">
                   Reported Messages ({messagesOversight?.reportedMessages.length ?? 0})
                 </h4>
                 {!messagesOversight || messagesOversight.reportedMessages.length === 0 ? (
-                  <p className="text-xs text-[#4F5B54]">No message abuse reports filed.</p>
+                  <p className="text-xs text-[#4B5750]">No message abuse reports filed.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {messagesOversight.reportedMessages.map((rep) => (
-                      <div key={rep.id} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs">
+                      <div key={rep.id} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs">
                         <p className="font-mono font-semibold text-[#B91C1C]">
                           {rep.reason} · {rep.status} · Reported by {rep.reporterName}
                         </p>
                         <p className="mt-1 text-[#141A17]">{rep.messagePreview}</p>
-                        {rep.details && <p className="mt-1 text-[#4F5B54]">Notes: {rep.details}</p>}
+                        {rep.details && <p className="mt-1 text-[#4B5750]">Notes: {rep.details}</p>}
                       </div>
                     ))}
                   </div>
                 )}
               </div>
 
-              <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-6">
+              <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-6">
                 <h4 className="font-display text-base font-semibold text-[#141A17]">
                   Recent Conversation Threads ({messagesOversight?.recentConversations.length ?? 0})
                 </h4>
                 {!messagesOversight || messagesOversight.recentConversations.length === 0 ? (
-                  <p className="text-xs text-[#4F5B54]">No conversations recorded yet.</p>
+                  <p className="text-xs text-[#4B5750]">No conversations recorded yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {messagesOversight.recentConversations.map((conv) => (
-                      <div key={conv.id} className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs">
+                      <div key={conv.id} className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs">
                         <p className="font-semibold text-[#141A17]">{conv.subject}</p>
-                        <p className="mt-0.5 text-[#4F5B54]">
+                        <p className="mt-0.5 text-[#4B5750]">
                           {conv.buyerName} ↔ {conv.sellerName} ·{' '}
                           <span className="font-mono">{conv.conversationType}</span>
                         </p>
@@ -3037,29 +3241,29 @@ export function AdminConsole({
         )}
 
         {activeSection === 'adminProfile' && (
-          <div className="space-y-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+          <div className="space-y-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F3D2E] text-white">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#14532D] text-white">
                 <ShieldCheck className="h-6 w-6" />
               </span>
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   {t.admin.sidebarItems.adminProfile}
                 </h3>
-                <p className="font-mono text-xs text-[#4F5B54]">{session.user.email}</p>
+                <p className="font-mono text-xs text-[#4B5750]">{session.user.email}</p>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 border-t border-[#EFECE6] pt-4 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 border-t border-[#EFEFEA] pt-4 text-xs sm:grid-cols-3">
               <div>
-                <p className="text-[#4F5B54]">Administrator ID</p>
+                <p className="text-[#4B5750]">Administrator ID</p>
                 <p className="mt-1 font-mono font-semibold text-[#141A17]">{session.user.id}</p>
               </div>
               <div>
-                <p className="text-[#4F5B54]">Verified Roles</p>
-                <p className="mt-1 font-mono font-semibold text-[#0F3D2E]">{roles.join(', ')}</p>
+                <p className="text-[#4B5750]">Verified Roles</p>
+                <p className="mt-1 font-mono font-semibold text-[#14532D]">{roles.join(', ')}</p>
               </div>
               <div>
-                <p className="text-[#4F5B54]">Interface Language</p>
+                <p className="text-[#4B5750]">Interface Language</p>
                 <p className="mt-1 font-semibold text-[#141A17]">
                   {language === 'fr' ? 'Francais' : 'English'}
                 </p>
@@ -3070,23 +3274,23 @@ export function AdminConsole({
 
         {activeSection === 'securitySettings' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6 space-y-4">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6 space-y-4">
               <div className="flex items-center gap-2">
-                <Lock className="h-5 w-5 text-[#0F3D2E]" />
+                <Lock className="h-5 w-5 text-[#14532D]" />
                 <h3 className="font-display text-lg font-semibold text-[#141A17]">
                   {t.admin.sidebarItems.securitySettings}
                 </h3>
               </div>
               <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                   <p className="font-semibold text-[#141A17]">Portal Separation & CORS Policy</p>
-                  <p className="mt-1 leading-relaxed text-[#4F5B54]">
+                  <p className="mt-1 leading-relaxed text-[#4B5750]">
                     Admin endpoints enforce <code className="font-mono">requireAdmin</code> on every API route with <code className="font-mono">Cache-Control: no-store</code> and isolated origin checks.
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
                   <p className="font-semibold text-[#141A17]">Recent Security Audit Events</p>
-                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0F3D2E]">
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#14532D]">
                     {counts?.auditLogs ?? auditLogs.length}
                   </p>
                   <button
@@ -3099,7 +3303,7 @@ export function AdminConsole({
                         slug: '/admin/overview',
                       })
                     }
-                    className="mt-2 font-semibold text-[#0F3D2E] hover:underline"
+                    className="mt-2 font-semibold text-[#14532D] hover:underline"
                   >
                     Inspect Audit Logs →
                   </button>
@@ -3110,12 +3314,12 @@ export function AdminConsole({
         )}
 
         {activeSection === 'payments' && (
-          <div className="rounded-xl border border-[#E2DFD7] bg-white p-8">
+          <div className="rounded-xl border border-[#E2E4DF] bg-white p-8">
             <p className="font-mono text-xs text-[#B45309]">Future Payments Phase</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-[#141A17]">
               {t.admin.navItems.payments}
             </h3>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#4F5B54]">
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#4B5750]">
               MTN Mobile Money and Orange Money adapters remain staged behind schema anchors (<code className="font-mono text-xs">0004</code>–<code className="font-mono text-xs">0014</code>). Phase 5 facilitates property offers, viewing appointments, and buyer-seller negotiations without processing online payments.
             </p>
           </div>

@@ -470,18 +470,18 @@ export function PropertyDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] rentcam-fade-in">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={detail.title}
-        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E2DFD7] bg-white p-6 space-y-6"
+        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 space-y-6 shadow-xl rentcam-modal-in"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#EFECE6] pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#EFEFEA] pb-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#4F5B54]">
-              <span className="font-mono uppercase tracking-wide text-[#0F3D2E] font-semibold">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5750]">
+              <span className="font-mono uppercase tracking-wide text-[#14532D] font-semibold">
                 {detail.categorySlug.replace(/-/g, ' ')}
               </span>
               <span aria-hidden="true">·</span>
@@ -497,7 +497,7 @@ export function PropertyDetailModal({
               {detail.moderationStatus === 'sold' && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="rounded bg-[#EFECE6] px-2 py-0.5 font-semibold text-[#4F5B54]">
+                  <span className="rounded bg-[#EFEFEA] px-2 py-0.5 font-semibold text-[#4B5750]">
                     {t.transactions.soldDeclaredBadge}
                   </span>
                 </>
@@ -511,22 +511,22 @@ export function PropertyDetailModal({
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#0F3D2E]">
+              <p className="font-mono text-2xl font-bold tabular-nums text-[#14532D]">
                 {formatMinorUnitsMoney(detail.priceMinorUnits, detail.currency, language)}
                 {detail.rentalPeriod ? (
-                  <span className="font-sans text-sm font-medium text-[#4F5B54]">
+                  <span className="font-sans text-sm font-medium text-[#4B5750]">
                     {' '}
                     / {detail.rentalPeriod}
                   </span>
                 ) : null}
               </p>
               {(detail.isNegotiable || detail.saleDetails?.isNegotiable || detail.landSpec?.isNegotiable) && (
-                <span className="text-xs font-semibold text-[#B68D40]">
+                <span className="text-xs font-semibold text-[#F28C28]">
                   · {t.transactions.negotiableBadge}
                 </span>
               )}
               {pricePerSqm !== null && (
-                <span className="font-mono text-xs text-[#4F5B54]">
+                <span className="font-mono text-xs text-[#4B5750]">
                   ({formatMinorUnitsMoney(pricePerSqm, detail.currency, language)} / m²)
                 </span>
               )}
@@ -535,8 +535,8 @@ export function PropertyDetailModal({
             <h3 className="mt-1 font-display text-2xl font-bold text-[#141A17]">
               {detail.title}
             </h3>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#4F5B54]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#4B5750]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
               <span>
                 {[detail.address, detail.neighbourhood, detail.cityName, detail.regionCode, 'Cameroon']
                   .filter(Boolean)
@@ -549,7 +549,7 @@ export function PropertyDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Close property details"
-            className="shrink-0 rounded-lg border border-[#E2DFD7] p-2 text-[#4F5B54] hover:text-[#141A17]"
+            className="shrink-0 rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#141A17]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -569,18 +569,18 @@ export function PropertyDetailModal({
           <h4 className="font-display text-sm font-bold text-[#141A17]">
             {language === 'fr' ? 'Description du bien' : 'Property Overview'}
           </h4>
-          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#4F5B54]">
+          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#4B5750]">
             {detail.description}
           </p>
           {detail.additionalNotes && (
-            <p className="mt-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs text-[#4F5B54]">
+            <p className="mt-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs text-[#4B5750]">
               <strong className="text-[#141A17]">Notes:</strong> {detail.additionalNotes}
             </p>
           )}
         </div>
 
         {/* Core Specifications */}
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs sm:grid-cols-4">
           <div>
             <span className="text-[#78837C]">Status</span>
             <p className="mt-0.5 font-semibold text-[#141A17]">
@@ -633,8 +633,8 @@ export function PropertyDetailModal({
 
         {/* Category-Specific Specs: Residential Sale */}
         {(detail.saleDetails || detail.categorySlug === 'residential-buy') && (
-          <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0F3D2E]">
+          <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#14532D]">
               <Landmark className="h-4 w-4" />
               <span>
                 {language === 'fr' ? 'Details de vente residentielle' : 'Residential Sale Specifications'}
@@ -674,8 +674,8 @@ export function PropertyDetailModal({
 
         {/* Category-Specific Specs: Land Marketplace */}
         {(detail.landSpec || detail.categorySlug === 'land-buy') && (
-          <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0F3D2E]">
+          <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#14532D]">
               <Trees className="h-4 w-4" />
               <span>{language === 'fr' ? 'Fiche technique du terrain' : 'Land Plot Specifications'}</span>
             </div>
@@ -712,9 +712,9 @@ export function PropertyDetailModal({
               </div>
             </div>
             {detail.landSpec?.pricePerPlotMinorUnits ? (
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 Indicative price per plot:{' '}
-                <strong className="font-mono text-[#0F3D2E]">
+                <strong className="font-mono text-[#14532D]">
                   {formatMinorUnitsMoney(detail.landSpec.pricePerPlotMinorUnits, detail.currency, language)}
                 </strong>
               </p>
@@ -729,8 +729,8 @@ export function PropertyDetailModal({
         {(detail.commercialSpec ||
           detail.categorySlug === 'commercial-rent' ||
           detail.categorySlug === 'commercial-buy') && (
-          <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0F3D2E]">
+          <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#14532D]">
               <Building2 className="h-4 w-4" />
               <span>
                 {language === 'fr' ? 'Caracteristiques commerciales' : 'Commercial Property Specifications'}
@@ -769,13 +769,13 @@ export function PropertyDetailModal({
               </div>
             </div>
             {detail.commercialSpec?.permittedUsage && (
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 <strong className="text-[#141A17]">Permitted Usage:</strong>{' '}
                 {detail.commercialSpec.permittedUsage}
               </p>
             )}
             {detail.commercialSpec?.accessibilityNotes && (
-              <p className="text-xs text-[#4F5B54]">
+              <p className="text-xs text-[#4B5750]">
                 <strong className="text-[#141A17]">Accessibility:</strong>{' '}
                 {detail.commercialSpec.accessibilityNotes}
               </p>
@@ -785,25 +785,25 @@ export function PropertyDetailModal({
 
         {/* Private Documents Privacy Badge + Coordinates Card */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs">
-            <FileLock2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0F3D2E]" />
+          <div className="flex items-start gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs">
+            <FileLock2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14532D]" />
             <div>
               <p className="font-semibold text-[#141A17]">
                 Private Supporting Documents ({detail.documentsCount ?? 0})
               </p>
-              <p className="mt-0.5 text-[#4F5B54]">
+              <p className="mt-0.5 text-[#4B5750]">
                 Land titles, site plans, and permits uploaded by sellers are stored in private non-public storage strictly for administrator review and are never exposed publicly.
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs">
-            <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[#0F3D2E]" />
+          <div className="flex items-start gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs">
+            <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[#14532D]" />
             <div>
               <p className="font-semibold text-[#141A17]">
                 Location Context · {detail.cityName} ({detail.regionCode})
               </p>
-              <p className="mt-0.5 text-[#4F5B54]">
+              <p className="mt-0.5 text-[#4B5750]">
                 {detail.neighbourhood ? `${detail.neighbourhood} quarter · ` : 'Cameroon · '}
                 {isValidCoordinatePair(detail.latitude, detail.longitude) && detail.longitude !== null
                   ? (detail.locationVisibility ?? 'approximate') === 'approximate'
@@ -816,13 +816,13 @@ export function PropertyDetailModal({
         </div>
 
         {/* Phase 6 Interactive Location Map & Nearby Places */}
-        <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-4">
+        <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="font-display text-sm font-bold text-[#141A17]">
                 {language === 'fr' ? 'Carte & Commodites a proximite' : 'Property Location Map & Nearby Places'}
               </h4>
-              <p className="text-[11px] text-[#4F5B54]">
+              <p className="text-[11px] text-[#4B5750]">
                 {isValidCoordinatePair(detail.latitude, detail.longitude)
                   ? (detail.locationVisibility ?? 'approximate') === 'approximate'
                     ? t.geo.approximatePrivacyNotice
@@ -831,7 +831,7 @@ export function PropertyDetailModal({
               </p>
             </div>
             {detail.distanceKm !== null && detail.distanceKm !== undefined && (
-              <span className="rounded-md bg-[#EEF5F1] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0F3D2E]">
+              <span className="rounded-md bg-[#ECF5EF] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#14532D]">
                 {formatApproxDistanceLabel(detail.distanceKm, language)}
               </span>
             )}
@@ -839,7 +839,7 @@ export function PropertyDetailModal({
 
           {isValidCoordinatePair(detail.latitude, detail.longitude) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[11px] font-semibold text-[#4F5B54]">
+              <span className="mr-1 text-[11px] font-semibold text-[#4B5750]">
                 {t.geo.nearbyAmenities}:
               </span>
               {NEARBY_CATEGORY_OPTIONS.map((cat) => {
@@ -855,8 +855,8 @@ export function PropertyDetailModal({
                     }
                     className={`whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       active
-                        ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                        : 'border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17] hover:border-[#0F3D2E]'
+                        ? 'border-[#14532D] bg-[#14532D] text-white'
+                        : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D]'
                     }`}
                   >
                     {language === 'fr' ? cat.labelFr : cat.labelEn}
@@ -892,7 +892,7 @@ export function PropertyDetailModal({
           })()}
 
           {nearbyLoading && (
-            <p className="text-[11px] text-[#4F5B54]">
+            <p className="text-[11px] text-[#4B5750]">
               {language === 'fr' ? 'Chargement des lieux proches...' : 'Loading OpenStreetMap nearby places...'}
             </p>
           )}
@@ -902,13 +902,13 @@ export function PropertyDetailModal({
               {nearbyPlaces.slice(0, 8).map((poi) => (
                 <div
                   key={poi.id}
-                  className="flex items-center justify-between rounded-lg border border-[#EFECE6] bg-[#F7F6F2] px-3 py-1.5 text-[11px]"
+                  className="flex items-center justify-between rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] px-3 py-1.5 text-[11px]"
                 >
                   <span className="truncate font-medium text-[#141A17]">
                     {poi.name}{' '}
                     <span className="capitalize text-[#78837C]">({poi.category})</span>
                   </span>
-                  <span className="ml-2 shrink-0 font-mono font-semibold text-[#0F3D2E]">
+                  <span className="ml-2 shrink-0 font-mono font-semibold text-[#14532D]">
                     ~{poi.distanceKm.toFixed(1)} km
                   </span>
                 </div>
@@ -918,7 +918,7 @@ export function PropertyDetailModal({
         </div>
 
         {/* Advertiser Profile + Trust Badges + Save / Share / Report */}
-        <div className="space-y-3 rounded-xl border border-[#E2DFD7] p-4 text-xs">
+        <div className="space-y-3 rounded-xl border border-[#E2E4DF] p-4 text-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -926,7 +926,7 @@ export function PropertyDetailModal({
                   {detail.advertiser?.agencyName || detail.advertiser?.fullName || 'Property Owner'}
                 </p>
                 {verifiedSeller && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#0F3D2E]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#14532D]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {detail.advertiser?.agencyVerificationStatus === 'verified'
                       ? t.trust.verifiedAgency
@@ -934,7 +934,7 @@ export function PropertyDetailModal({
                   </span>
                 )}
               </div>
-              <p className="text-[#4F5B54]">
+              <p className="text-[#4B5750]">
                 {(detail.advertiser?.accountCategory ?? detail.advertiserRole ?? 'owner').replace(/_/g, ' ')}
                 {detail.advertiser?.agencyName && detail.advertiser?.fullName
                   ? ` · Contact: ${detail.advertiser.fullName}`
@@ -970,7 +970,7 @@ export function PropertyDetailModal({
                       subject: detail.title,
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3 py-1.5 font-semibold text-white hover:bg-[#195843]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 font-semibold text-white hover:bg-[#0F4224]"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
                   <span>{t.communication.messagesTab}</span>
@@ -979,7 +979,7 @@ export function PropertyDetailModal({
               <button
                 type="button"
                 onClick={() => setReputationOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#0F3D2E]/35 bg-[#EEF5F1] px-3 py-1.5 font-semibold text-[#0F3D2E] hover:bg-[#E0EFE8]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#14532D]/35 bg-[#ECF5EF] px-3 py-1.5 font-semibold text-[#14532D] hover:bg-[#E0EFE8]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>{t.trust.reputationProfileCta}</span>
@@ -987,10 +987,10 @@ export function PropertyDetailModal({
               <button
                 type="button"
                 onClick={() => onToggleSave(detail.id)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 font-semibold text-[#141A17]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 font-semibold text-[#141A17]"
               >
                 <Bookmark
-                  className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#B68D40] text-[#B68D40]' : ''}`}
+                  className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#F28C28] text-[#F28C28]' : ''}`}
                 />
                 <span>{isSaved ? 'Saved' : t.marketplace.saveProperty}</span>
               </button>
@@ -1000,7 +1000,7 @@ export function PropertyDetailModal({
                   navigator.clipboard?.writeText(window.location.href);
                   setFeedback('Listing link copied to clipboard.');
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 font-semibold text-[#141A17]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 font-semibold text-[#141A17]"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>{t.marketplace.shareProperty}</span>
@@ -1008,7 +1008,7 @@ export function PropertyDetailModal({
               <button
                 type="button"
                 onClick={() => setShowReportBox((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 font-semibold text-[#B91C1C]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 font-semibold text-[#B91C1C]"
               >
                 <Flag className="h-3.5 w-3.5" />
                 <span>Report</span>
@@ -1020,15 +1020,15 @@ export function PropertyDetailModal({
         {/* Phase 4 Guesthouse Quick Link Preserved */}
         {(detail.listingType === 'short_stay' ||
           detail.categorySlug === 'guesthouse-short-stay') && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0F3D2E]/25 bg-[#EEF5F1] p-4 text-xs">
-            <p className="font-medium text-[#0F3D2E]">{t.marketplace.shortStayAvailabilityNotice}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#14532D]/25 bg-[#ECF5EF] p-4 text-xs">
+            <p className="font-medium text-[#14532D]">{t.marketplace.shortStayAvailabilityNotice}</p>
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenGuesthouseBooking(detail.id);
               }}
-              className="shrink-0 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843]"
+              className="shrink-0 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224]"
             >
               {t.hospitality.checkAvailabilityCta}
             </button>
@@ -1037,7 +1037,7 @@ export function PropertyDetailModal({
 
         {/* Buyer Transaction Action Center */}
         {detail.moderationStatus !== 'sold' && (
-          <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-5 space-y-4">
+          <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
                 {isBuyListing && (
@@ -1046,8 +1046,8 @@ export function PropertyDetailModal({
                     onClick={() => setActionTab('offer')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
                       actionTab === 'offer'
-                        ? 'bg-[#0F3D2E] text-white'
-                        : 'border border-[#E2DFD7] bg-white text-[#141A17]'
+                        ? 'bg-[#14532D] text-white'
+                        : 'border border-[#E2E4DF] bg-white text-[#141A17]'
                     }`}
                   >
                     <Gavel className="h-3.5 w-3.5" />
@@ -1059,8 +1059,8 @@ export function PropertyDetailModal({
                   onClick={() => setActionTab('viewing')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
                     actionTab === 'viewing'
-                      ? 'bg-[#0F3D2E] text-white'
-                      : 'border border-[#E2DFD7] bg-white text-[#141A17]'
+                      ? 'bg-[#14532D] text-white'
+                      : 'border border-[#E2E4DF] bg-white text-[#141A17]'
                   }`}
                 >
                   <Calendar className="h-3.5 w-3.5" />
@@ -1071,8 +1071,8 @@ export function PropertyDetailModal({
                   onClick={() => setActionTab('message')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
                     actionTab === 'message'
-                      ? 'bg-[#0F3D2E] text-white'
-                      : 'border border-[#E2DFD7] bg-white text-[#141A17]'
+                      ? 'bg-[#14532D] text-white'
+                      : 'border border-[#E2E4DF] bg-white text-[#141A17]'
                   }`}
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
@@ -1087,7 +1087,7 @@ export function PropertyDetailModal({
                     onClose();
                     onOpenBuyerHub();
                   }}
-                  className="text-xs font-semibold text-[#0F3D2E] underline"
+                  className="text-xs font-semibold text-[#14532D] underline"
                 >
                   Open {t.transactions.buyerDashboardTab}
                 </button>
@@ -1095,7 +1095,7 @@ export function PropertyDetailModal({
             </div>
 
             {feedback && (
-              <div className="flex items-center gap-2 rounded-lg border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3 text-xs font-semibold text-[#0F3D2E]">
+              <div className="flex items-center gap-2 rounded-lg border border-[#14532D]/30 bg-[#ECF5EF] p-3 text-xs font-semibold text-[#14532D]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{feedback}</span>
               </div>
@@ -1110,9 +1110,9 @@ export function PropertyDetailModal({
 
             {/* Tab 1: Purchase Offer */}
             {actionTab === 'offer' && isBuyListing && (
-              <form onSubmit={handleSubmitOffer} className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <form onSubmit={handleSubmitOffer} className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Offer Amount (Integer {detail.currency})
                     <input
                       type="number"
@@ -1121,38 +1121,38 @@ export function PropertyDetailModal({
                       required
                       value={offerAmountInput}
                       onChange={(e) => setOfferAmountInput(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-sm font-bold text-[#141A17]"
+                      className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-sm font-bold text-[#141A17]"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Financing / Payment Readiness Note (optional)
                     <input
                       type="text"
                       value={financingNote}
                       onChange={(e) => setFinancingNote(e.target.value)}
                       placeholder="e.g. Cash buyer, bank mortgage pre-approved..."
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                      className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                     />
                   </label>
                 </div>
 
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Offer Conditions / Message to Seller (optional)
                   <textarea
                     rows={2}
                     value={offerMessage}
                     onChange={(e) => setOfferMessage(e.target.value)}
                     placeholder="Subject to notary title verification at MINDCAF..."
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-xs text-[#141A17]"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-2.5 text-xs text-[#141A17]"
                   />
                 </label>
 
-                <label className="flex items-start gap-2.5 rounded-lg border border-[#B68D40]/40 bg-[#FAF6EC] p-3 text-xs text-[#6B4F12]">
+                <label className="flex items-start gap-2.5 rounded-lg border border-[#F28C28]/40 bg-[#FAF6EC] p-3 text-xs text-[#6B4F12]">
                   <input
                     type="checkbox"
                     checked={disclaimerAck}
                     onChange={(e) => setDisclaimerAck(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#0F3D2E]"
+                    className="mt-0.5 h-4 w-4 accent-[#14532D]"
                   />
                   <span>{t.transactions.offerDisclaimer}</span>
                 </label>
@@ -1160,7 +1160,7 @@ export function PropertyDetailModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  className="rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : t.transactions.makeOfferCta}
                 </button>
@@ -1169,24 +1169,24 @@ export function PropertyDetailModal({
 
             {/* Tab 2: Schedule Viewing */}
             {actionTab === 'viewing' && (
-              <form onSubmit={handleScheduleViewing} className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <form onSubmit={handleScheduleViewing} className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Preferred Date
                     <input
                       type="date"
                       required
                       value={preferredDate}
                       onChange={(e) => setPreferredDate(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                      className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#4F5B54]">
+                  <label className="block text-xs font-medium text-[#4B5750]">
                     Preferred Time (Africa/Douala · UTC+1)
                     <select
                       value={preferredTime}
                       onChange={(e) => setPreferredTime(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 font-mono text-xs text-[#141A17]"
+                      className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 font-mono text-xs text-[#141A17]"
                     >
                       {VIEWING_TIME_SLOTS.map((slot) => (
                         <option key={slot} value={slot}>
@@ -1197,21 +1197,21 @@ export function PropertyDetailModal({
                   </label>
                 </div>
 
-                <label className="block text-xs font-medium text-[#4F5B54]">
+                <label className="block text-xs font-medium text-[#4B5750]">
                   Viewing Notes (optional)
                   <textarea
                     rows={2}
                     value={meetingNotes}
                     onChange={(e) => setMeetingNotes(e.target.value)}
                     placeholder="Any questions or landmark meeting notes..."
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-xs text-[#141A17]"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-2.5 text-xs text-[#141A17]"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  className="rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
                 >
                   {submitting ? 'Scheduling...' : t.transactions.scheduleViewingCta}
                 </button>
@@ -1220,7 +1220,7 @@ export function PropertyDetailModal({
 
             {/* Tab 3: Direct Message Thread */}
             {actionTab === 'message' && (
-              <form onSubmit={handleStartConversation} className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-4">
+              <form onSubmit={handleStartConversation} className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#141A17]">
                     Start Structured Seller Conversation
@@ -1228,7 +1228,7 @@ export function PropertyDetailModal({
                   <select
                     value={enquiryType}
                     onChange={(e) => setEnquiryType(e.target.value as typeof enquiryType)}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs"
                   >
                     <option value="purchase">Purchase enquiry</option>
                     <option value="land_enquiry">Land / Title enquiry</option>
@@ -1245,12 +1245,12 @@ export function PropertyDetailModal({
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}
                   placeholder="Ask about availability, title documents, commercial lease terms, or site visit..."
-                  className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs text-[#141A17]"
+                  className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs text-[#141A17]"
                 />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  className="rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
                 >
                   {submitting ? 'Sending...' : t.transactions.messageSellerCta}
                 </button>
@@ -1266,7 +1266,7 @@ export function PropertyDetailModal({
             <select
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value as typeof reportReason)}
-              className="w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
             >
               <option value="suspected_scam">Suspected scam or advance-fee fraud</option>
               <option value="fake_property">Fake property or misleading photos</option>
@@ -1286,7 +1286,7 @@ export function PropertyDetailModal({
               value={reportDetails}
               onChange={(e) => setReportDetails(e.target.value)}
               placeholder="Explain why this listing appears suspicious, unauthorized, or inaccurate..."
-              className="w-full rounded-lg border border-[#E2DFD7] bg-white p-2.5 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-white p-2.5 text-xs"
             />
             <button
               type="submit"
@@ -1308,7 +1308,7 @@ export function PropertyDetailModal({
 
         {/* Same Seller Other Listings */}
         {sameSeller.length > 0 && (
-          <div className="border-t border-[#EFECE6] pt-4">
+          <div className="border-t border-[#EFEFEA] pt-4">
             <h4 className="font-display text-sm font-bold text-[#141A17]">
               More from this Seller / Agency ({sameSeller.length})
             </h4>
@@ -1320,7 +1320,7 @@ export function PropertyDetailModal({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectProperty(item)}
-                    className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-left hover:border-[#0F3D2E]"
+                    className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] text-left hover:border-[#14532D]"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden">
                       <PropertyPhoto
@@ -1333,13 +1333,13 @@ export function PropertyDetailModal({
                       />
                     </div>
                     <div className="p-2.5">
-                      <p className="font-mono text-xs font-bold text-[#0F3D2E]">
+                      <p className="font-mono text-xs font-bold text-[#14532D]">
                         {formatMinorUnitsMoney(item.priceMinorUnits, item.currency, language)}
                       </p>
                       <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-[#141A17]">
                         {item.title}
                       </p>
-                      <p className="text-[11px] text-[#4F5B54]">{item.cityName}</p>
+                      <p className="text-[11px] text-[#4B5750]">{item.cityName}</p>
                     </div>
                   </button>
                 );
@@ -1350,7 +1350,7 @@ export function PropertyDetailModal({
 
         {/* Similar Listings */}
         {similarListings.length > 0 && (
-          <div className="border-t border-[#EFECE6] pt-4">
+          <div className="border-t border-[#EFEFEA] pt-4">
             <h4 className="font-display text-sm font-bold text-[#141A17]">
               Similar Approved Listings ({similarListings.length})
             </h4>
@@ -1362,7 +1362,7 @@ export function PropertyDetailModal({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectProperty(item)}
-                    className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-left hover:border-[#0F3D2E]"
+                    className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] text-left hover:border-[#14532D]"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden">
                       <PropertyPhoto
@@ -1375,13 +1375,13 @@ export function PropertyDetailModal({
                       />
                     </div>
                     <div className="p-2.5">
-                      <p className="font-mono text-xs font-bold text-[#0F3D2E]">
+                      <p className="font-mono text-xs font-bold text-[#14532D]">
                         {formatMinorUnitsMoney(item.priceMinorUnits, item.currency, language)}
                       </p>
                       <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-[#141A17]">
                         {item.title}
                       </p>
-                      <p className="text-[11px] text-[#4F5B54]">
+                      <p className="text-[11px] text-[#4B5750]">
                         {item.cityName}
                         {item.landSizeSqm ? ` · ${item.landSizeSqm} m²` : ''}
                       </p>

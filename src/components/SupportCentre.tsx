@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
+import { RentcamSkeletonList } from './brand/RentcamLoader';
 import { getTranslations } from '../../shared/i18n/translations';
 import { formatDoualaTimestamp } from '../../shared/validation/communication';
 import type { SupportedLanguage } from '../../shared/types/domain';
@@ -207,16 +208,16 @@ export function SupportCentre({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-2xl border border-[#E2DFD7] bg-white p-6">
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-xl font-bold text-[#141A17]">
               {t.communication.supportTitle}
             </h2>
-            <p className="mt-1 text-xs text-[#4F5B54]">{t.communication.supportSubtitle}</p>
+            <p className="mt-1 text-xs text-[#4B5750]">{t.communication.supportSubtitle}</p>
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-[#B68D40]/40 bg-[#FAF6EC] px-3.5 py-2 text-xs text-[#6B4F12]">
+          <div className="flex items-center gap-2 rounded-xl border border-[#F28C28]/40 bg-[#FAF6EC] px-3.5 py-2 text-xs text-[#6B4F12]">
             <Wallet className="h-4 w-4 shrink-0" />
             <div>
               <p className="font-semibold">{t.communication.paymentReadinessTitle}</p>
@@ -238,24 +239,24 @@ export function SupportCentre({
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3 text-xs font-medium text-[#0F3D2E]">
+        <div className="rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3 text-xs font-medium text-[#14532D]">
           {feedback}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Searchable FAQ Guide */}
-        <div className="space-y-4 rounded-2xl border border-[#E2DFD7] bg-white p-5 lg:col-span-6">
+        <div className="space-y-4 rounded-2xl border border-[#E2E4DF] bg-white p-5 lg:col-span-6">
           <div className="flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-[#0F3D2E]" />
+            <HelpCircle className="h-4 w-4 text-[#14532D]" />
             <h3 className="font-display text-base font-bold text-[#141A17]">
               {language === 'fr' ? 'Questions frequentes (FAQ)' : 'Cameroon Marketplace FAQs'}
             </h3>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <div className="flex flex-1 items-center gap-2 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2">
-              <Search className="h-3.5 w-3.5 text-[#4F5B54]" />
+            <div className="flex flex-1 items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2">
+              <Search className="h-3.5 w-3.5 text-[#4B5750]" />
               <input
                 type="search"
                 value={faqQuery}
@@ -267,7 +268,7 @@ export function SupportCentre({
             <select
               value={faqCategory}
               onChange={(e) => setFaqCategory(e.target.value)}
-              className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold"
+              className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold"
             >
               <option value="all">All Topics</option>
               <option value="general">General</option>
@@ -279,7 +280,7 @@ export function SupportCentre({
             </select>
           </div>
 
-          <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E2DFD7]">
+          <div className="divide-y divide-[#EFEFEA] rounded-xl border border-[#E2E4DF]">
             {faqs.map((item) => {
               const isOpen = openFaqId === item.id;
               return (
@@ -291,13 +292,13 @@ export function SupportCentre({
                   >
                     <span>{language === 'fr' ? item.questionFr : item.questionEn}</span>
                     {isOpen ? (
-                      <ChevronUp className="h-4 w-4 shrink-0 text-[#0F3D2E]" />
+                      <ChevronUp className="h-4 w-4 shrink-0 text-[#14532D]" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#4F5B54]" />
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[#4B5750]" />
                     )}
                   </button>
                   {isOpen && (
-                    <p className="mt-2 text-xs leading-relaxed text-[#4F5B54]">
+                    <p className="mt-2 text-xs leading-relaxed text-[#4B5750]">
                       {language === 'fr' ? item.answerFr : item.answerEn}
                     </p>
                   )}
@@ -310,26 +311,26 @@ export function SupportCentre({
         {/* Support Tickets Panel */}
         <div className="space-y-5 lg:col-span-6">
           {/* Open New Private Ticket */}
-          <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+          <div className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <LifeBuoy className="h-4 w-4 text-[#0F3D2E]" />
+                <LifeBuoy className="h-4 w-4 text-[#14532D]" />
                 <h3 className="font-display text-base font-bold text-[#141A17]">
                   {t.communication.createTicketCta}
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F3D2E]">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14532D]">
                 <ShieldCheck className="h-3.5 w-3.5" /> Private Support
               </span>
             </div>
 
             {!session ? (
-              <div className="rounded-xl bg-[#F7F6F2] p-4 text-xs text-[#4F5B54]">
+              <div className="rounded-xl bg-[#F7F7F5] p-4 text-xs text-[#4B5750]">
                 <p>Sign in to submit and track private support tickets with the RENTCAM team.</p>
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="mt-3 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+                  className="mt-3 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white"
                 >
                   {t.auth.signInCta}
                 </button>
@@ -340,7 +341,7 @@ export function SupportCentre({
                   <select
                     value={ticketCat}
                     onChange={(e) => setTicketCat(e.target.value as SupportTicketCategory)}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold"
                   >
                     {TICKET_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -351,7 +352,7 @@ export function SupportCentre({
                   <select
                     value={ticketPriority}
                     onChange={(e) => setTicketPriority(e.target.value as SupportTicketPriority)}
-                    className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold"
+                    className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold"
                   >
                     <option value="low">Low Priority</option>
                     <option value="normal">Normal Priority</option>
@@ -367,7 +368,7 @@ export function SupportCentre({
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="Short summary of your issue..."
-                  className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 />
 
                 <textarea
@@ -377,13 +378,13 @@ export function SupportCentre({
                   value={ticketDesc}
                   onChange={(e) => setTicketDesc(e.target.value)}
                   placeholder="Describe what happened, including any listing reference or reservation code..."
-                  className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-xs"
+                  className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-xs"
                 />
 
                 <button
                   type="submit"
                   disabled={submittingTicket}
-                  className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+                  className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
                 >
                   {submittingTicket ? 'Submitting...' : t.communication.createTicketCta}
                 </button>
@@ -393,15 +394,15 @@ export function SupportCentre({
 
           {/* My Tickets & Active Thread */}
           {session && (
-            <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+            <div className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-4">
               <h3 className="font-display text-base font-bold text-[#141A17]">
                 {t.communication.myTicketsTitle} ({tickets.length})
               </h3>
 
               {loadingTickets ? (
-                <p className="text-xs text-[#4F5B54]">Loading your support tickets...</p>
+                <RentcamSkeletonList rows={3} />
               ) : tickets.length === 0 ? (
-                <p className="text-xs text-[#4F5B54]">You have not opened any support tickets yet.</p>
+                <p className="text-xs text-[#4B5750]">You have not opened any support tickets yet.</p>
               ) : (
                 <div className="space-y-2">
                   {tickets.map((tk) => (
@@ -411,12 +412,12 @@ export function SupportCentre({
                       onClick={() => openTicketDetail(tk.id)}
                       className={`w-full rounded-xl border p-3 text-left transition-colors ${
                         activeTicket?.id === tk.id
-                          ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                          : 'border-[#E2DFD7] bg-[#F7F6F2] hover:border-[#0F3D2E]/50'
+                          ? 'border-[#14532D] bg-[#ECF5EF]'
+                          : 'border-[#E2E4DF] bg-[#F7F7F5] hover:border-[#14532D]/50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold text-[#0F3D2E]">
+                        <span className="font-mono text-[11px] font-bold text-[#14532D]">
                           {tk.ticketNumber} · {tk.category.replace(/_/g, ' ')}
                         </span>
                         <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#141A17]">
@@ -433,10 +434,10 @@ export function SupportCentre({
               )}
 
               {activeTicket && (
-                <div className="space-y-3 border-t border-[#EFECE6] pt-4">
+                <div className="space-y-3 border-t border-[#EFEFEA] pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-mono text-[11px] font-bold text-[#0F3D2E]">
+                      <p className="font-mono text-[11px] font-bold text-[#14532D]">
                         {activeTicket.ticketNumber} · {activeTicket.status}
                       </p>
                       <h4 className="font-display text-sm font-bold text-[#141A17]">
@@ -447,7 +448,7 @@ export function SupportCentre({
                       <button
                         type="button"
                         onClick={() => handleCloseTicket(activeTicket.id)}
-                        className="rounded-lg border border-[#E2DFD7] px-3 py-1 text-[11px] font-semibold text-[#4F5B54] hover:text-[#141A17]"
+                        className="rounded-lg border border-[#E2E4DF] px-3 py-1 text-[11px] font-semibold text-[#4B5750] hover:text-[#141A17]"
                       >
                         Close Ticket
                       </button>
@@ -460,8 +461,8 @@ export function SupportCentre({
                         key={m.id}
                         className={`rounded-xl p-3 text-xs ${
                           m.senderRole === 'user'
-                            ? 'ml-auto max-w-[90%] bg-[#0F3D2E] text-white'
-                            : 'mr-auto max-w-[90%] border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
+                            ? 'ml-auto max-w-[90%] bg-[#14532D] text-white'
+                            : 'mr-auto max-w-[90%] border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
                         }`}
                       >
                         <p className="font-semibold text-[10px] opacity-80">{m.senderName}</p>
@@ -480,12 +481,12 @@ export function SupportCentre({
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Reply to RENTCAM Support..."
-                        className="flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                        className="flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                       />
                       <button
                         type="submit"
                         disabled={sendingReply || !replyText.trim()}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" />
                         <span>Reply</span>

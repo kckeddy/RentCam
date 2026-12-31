@@ -33,36 +33,279 @@ export const CAMEROON_CITY_CENTROIDS: Record<
   dschang: { lat: 5.44397, lng: 10.05332, regionCode: 'OU', nameEn: 'Dschang', nameFr: 'Dschang' },
 };
 
-export const CAMEROON_NEIGHBOURHOOD_CENTROIDS: Array<{
+export interface CameroonNeighbourhoodReference {
   citySlug: string;
   cityNameEn: string;
   regionCode: string;
+  division?: string;
+  subdivision?: string;
   name: string;
   slug: string;
   lat: number;
   lng: number;
-}> = [
-  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', name: 'Bastos', slug: 'bastos', lat: 3.8938, lng: 11.5143 },
-  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', name: 'Golf', slug: 'golf', lat: 3.8891, lng: 11.5034 },
-  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', name: 'Odza', slug: 'odza', lat: 3.7975, lng: 11.5472 },
-  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', name: 'Omnisports', slug: 'omnisports', lat: 3.8856, lng: 11.5398 },
-  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', name: 'Nlongkak', slug: 'nlongkak', lat: 3.8811, lng: 11.5227 },
-  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', name: 'Bonapriso', slug: 'bonapriso', lat: 4.0279, lng: 9.7016 },
-  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', name: 'Bonanjo', slug: 'bonanjo', lat: 4.0435, lng: 9.6879 },
-  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', name: 'Akwa', slug: 'akwa', lat: 4.0496, lng: 9.6987 },
-  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', name: 'Makepe', slug: 'makepe', lat: 4.0792, lng: 9.7445 },
-  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', name: 'Logpom', slug: 'logpom', lat: 4.0846, lng: 9.7764 },
-  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', name: 'Molyko', slug: 'molyko', lat: 4.1583, lng: 9.2869 },
-  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', name: 'GRA Buea', slug: 'gra-buea', lat: 4.1544, lng: 9.2367 },
-  { citySlug: 'limbe', cityNameEn: 'Limbe', regionCode: 'SW', name: 'Down Beach', slug: 'down-beach', lat: 4.0149, lng: 9.2089 },
-  { citySlug: 'limbe', cityNameEn: 'Limbe', regionCode: 'SW', name: 'Mile 4', slug: 'mile-4', lat: 4.0451, lng: 9.1892 },
-  { citySlug: 'kribi', cityNameEn: 'Kribi', regionCode: 'SU', name: 'Mpangou', slug: 'mpangou', lat: 2.9438, lng: 9.9102 },
-  { citySlug: 'kribi', cityNameEn: 'Kribi', regionCode: 'SU', name: 'Ngoye', slug: 'ngoye', lat: 2.9125, lng: 9.8984 },
-  { citySlug: 'bamenda', cityNameEn: 'Bamenda', regionCode: 'NW', name: 'Up Station', slug: 'up-station', lat: 5.9522, lng: 10.1526 },
-  { citySlug: 'bafoussam', cityNameEn: 'Bafoussam', regionCode: 'OU', name: 'Tamdja', slug: 'tamdja', lat: 5.4754, lng: 10.4223 },
+  halfDeg?: number;
+}
+
+export const CAMEROON_NEIGHBOURHOOD_CENTROIDS: CameroonNeighbourhoodReference[] = [
+  // Yaounde (Mfoundi)
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde I', name: 'Bastos', slug: 'bastos', lat: 3.8938, lng: 11.5143, halfDeg: 0.015 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde I', name: 'Golf', slug: 'golf', lat: 3.8891, lng: 11.5034, halfDeg: 0.014 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde IV', name: 'Odza', slug: 'odza', lat: 3.7975, lng: 11.5472, halfDeg: 0.02 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde V', name: 'Omnisports', slug: 'omnisports', lat: 3.8856, lng: 11.5398, halfDeg: 0.015 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde I', name: 'Nlongkak', slug: 'nlongkak', lat: 3.8811, lng: 11.5227, halfDeg: 0.014 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde I', name: 'Etoa-Meki', slug: 'etoa-meki', lat: 3.8768, lng: 11.5262, halfDeg: 0.012 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde V', name: 'Essos', slug: 'essos', lat: 3.8692, lng: 11.5453, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde II', name: 'Cite Verte', slug: 'cite-verte', lat: 3.8721, lng: 11.4912, halfDeg: 0.014 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde VI', name: 'Melen', slug: 'melen', lat: 3.8626, lng: 11.4959, halfDeg: 0.014 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde VI', name: 'Biyem-Assi', slug: 'biyem-assi', lat: 3.8407, lng: 11.4846, halfDeg: 0.018 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde VI', name: 'Mendong', slug: 'mendong', lat: 3.8357, lng: 11.4718, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde VI', name: 'Simbock', slug: 'simbock', lat: 3.8204, lng: 11.4774, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde IV', name: 'Mvan', slug: 'mvan', lat: 3.8169, lng: 11.5218, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde III', name: 'Nsam', slug: 'nsam', lat: 3.8301, lng: 11.5094, halfDeg: 0.014 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde IV', name: 'Mimboman', slug: 'mimboman', lat: 3.8742, lng: 11.5648, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde I', name: 'Emana', slug: 'emana', lat: 3.9163, lng: 11.5194, halfDeg: 0.016 },
+  { citySlug: 'yaounde', cityNameEn: 'Yaounde', regionCode: 'CE', division: 'Mfoundi', subdivision: 'Yaounde IV', name: 'Mvog-Mbi', slug: 'mvog-mbi', lat: 3.8548, lng: 11.5226, halfDeg: 0.012 },
+  // Douala (Wouri)
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Bonamoussadi', slug: 'bonamoussadi', lat: 4.0886, lng: 9.7361, halfDeg: 0.018 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala I', name: 'Bonapriso', slug: 'bonapriso', lat: 4.0279, lng: 9.7016, halfDeg: 0.015 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala I', name: 'Bonanjo', slug: 'bonanjo', lat: 4.0435, lng: 9.6879, halfDeg: 0.014 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala I', name: 'Akwa', slug: 'akwa', lat: 4.0496, lng: 9.6987, halfDeg: 0.014 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala I', name: 'Deido', slug: 'deido', lat: 4.0642, lng: 9.7091, halfDeg: 0.014 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala I', name: 'Bali', slug: 'bali', lat: 4.0365, lng: 9.6952, halfDeg: 0.012 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Makepe', slug: 'makepe', lat: 4.0792, lng: 9.7445, halfDeg: 0.018 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Logpom', slug: 'logpom', lat: 4.0846, lng: 9.7764, halfDeg: 0.018 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Kotto', slug: 'kotto', lat: 4.0931, lng: 9.7482, halfDeg: 0.015 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala IV', name: 'Bonaberi', slug: 'bonaberi', lat: 4.0764, lng: 9.6581, halfDeg: 0.022 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Bepanda', slug: 'bepanda', lat: 4.0631, lng: 9.7248, halfDeg: 0.015 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Ndogbong', slug: 'ndogbong', lat: 4.0596, lng: 9.7468, halfDeg: 0.015 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala III', name: 'Ndokotti', slug: 'ndokotti', lat: 4.0458, lng: 9.7432, halfDeg: 0.015 },
+  { citySlug: 'douala', cityNameEn: 'Douala', regionCode: 'LT', division: 'Wouri', subdivision: 'Douala V', name: 'Logbessou', slug: 'logbessou', lat: 4.0894, lng: 9.7916, halfDeg: 0.018 },
+  // Buea (Fako)
+  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', division: 'Fako', subdivision: 'Buea', name: 'Molyko', slug: 'molyko', lat: 4.1583, lng: 9.2869, halfDeg: 0.016 },
+  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', division: 'Fako', subdivision: 'Buea', name: 'GRA Buea', slug: 'gra-buea', lat: 4.1544, lng: 9.2367, halfDeg: 0.015 },
+  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', division: 'Fako', subdivision: 'Buea', name: 'Bonduma', slug: 'bonduma', lat: 4.1536, lng: 9.2571, halfDeg: 0.012 },
+  { citySlug: 'buea', cityNameEn: 'Buea', regionCode: 'SW', division: 'Fako', subdivision: 'Buea', name: 'Mile 16', slug: 'mile-16', lat: 4.1422, lng: 9.2981, halfDeg: 0.015 },
+  // Limbe (Fako)
+  { citySlug: 'limbe', cityNameEn: 'Limbe', regionCode: 'SW', division: 'Fako', subdivision: 'Limbe I', name: 'Down Beach', slug: 'down-beach', lat: 4.0149, lng: 9.2089, halfDeg: 0.014 },
+  { citySlug: 'limbe', cityNameEn: 'Limbe', regionCode: 'SW', division: 'Fako', subdivision: 'Limbe II', name: 'Mile 4', slug: 'mile-4', lat: 4.0451, lng: 9.1892, halfDeg: 0.016 },
+  { citySlug: 'limbe', cityNameEn: 'Limbe', regionCode: 'SW', division: 'Fako', subdivision: 'Limbe I', name: 'Mile 2', slug: 'mile-2', lat: 4.0273, lng: 9.1986, halfDeg: 0.013 },
+  // Kribi (Ocean)
+  { citySlug: 'kribi', cityNameEn: 'Kribi', regionCode: 'SU', division: 'Ocean', subdivision: 'Kribi I', name: 'Mpangou', slug: 'mpangou', lat: 2.9438, lng: 9.9102, halfDeg: 0.015 },
+  { citySlug: 'kribi', cityNameEn: 'Kribi', regionCode: 'SU', division: 'Ocean', subdivision: 'Kribi II', name: 'Ngoye', slug: 'ngoye', lat: 2.9125, lng: 9.8984, halfDeg: 0.016 },
+  // Bamenda (Mezam)
+  { citySlug: 'bamenda', cityNameEn: 'Bamenda', regionCode: 'NW', division: 'Mezam', subdivision: 'Bamenda I', name: 'Up Station', slug: 'up-station', lat: 5.9522, lng: 10.1526, halfDeg: 0.016 },
+  { citySlug: 'bamenda', cityNameEn: 'Bamenda', regionCode: 'NW', division: 'Mezam', subdivision: 'Bamenda III', name: 'Nkwen', slug: 'nkwen', lat: 5.9746, lng: 10.1792, halfDeg: 0.018 },
+  { citySlug: 'bamenda', cityNameEn: 'Bamenda', regionCode: 'NW', division: 'Mezam', subdivision: 'Bamenda II', name: 'Commercial Avenue', slug: 'commercial-avenue', lat: 5.9612, lng: 10.1486, halfDeg: 0.012 },
+  // Bafoussam (Mifi)
+  { citySlug: 'bafoussam', cityNameEn: 'Bafoussam', regionCode: 'OU', division: 'Mifi', subdivision: 'Bafoussam I', name: 'Tamdja', slug: 'tamdja', lat: 5.4754, lng: 10.4223, halfDeg: 0.016 },
+  { citySlug: 'bafoussam', cityNameEn: 'Bafoussam', regionCode: 'OU', division: 'Mifi', subdivision: 'Bafoussam II', name: 'Banengo', slug: 'banengo', lat: 5.4872, lng: 10.4098, halfDeg: 0.016 },
+  // Northern & regional hubs
+  { citySlug: 'garoua', cityNameEn: 'Garoua', regionCode: 'NO', division: 'Benoue', subdivision: 'Garoua I', name: 'Roumde Adjia', slug: 'roumde-adjia', lat: 9.3179, lng: 13.3865, halfDeg: 0.018 },
+  { citySlug: 'maroua', cityNameEn: 'Maroua', regionCode: 'EN', division: 'Diamare', subdivision: 'Maroua I', name: 'Domayo', slug: 'domayo', lat: 10.5964, lng: 14.3247, halfDeg: 0.018 },
+  { citySlug: 'ngaoundere', cityNameEn: 'Ngaoundere', regionCode: 'AD', division: 'Vina', subdivision: 'Ngaoundere I', name: 'Baladji', slug: 'baladji', lat: 7.3264, lng: 13.5882, halfDeg: 0.018 },
 ];
 
+export const CAMEROON_COUNTRY_BOUNDS: MapBoundingBox = {
+  north: 13.08,
+  south: 1.65,
+  east: 16.2,
+  west: 8.49,
+};
+
 export const RADIUS_PRESETS_KM = [1, 5, 10, 25, 50] as const;
+
+export function normalizeGeoText(input: string | null | undefined): string {
+  if (!input) return '';
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function computeBoundingBoxFromCenter(
+  lat: number,
+  lng: number,
+  radiusKm: number,
+): MapBoundingBox {
+  const safeRadius = Math.max(0.2, Math.min(500, radiusKm));
+  const dLat = safeRadius / 111.32;
+  const cosLat = Math.max(0.2, Math.abs(Math.cos(toRadians(lat))));
+  const dLng = safeRadius / (111.32 * cosLat);
+  return {
+    north: Math.round(Math.min(90, lat + dLat) * 1_000_000) / 1_000_000,
+    south: Math.round(Math.max(-90, lat - dLat) * 1_000_000) / 1_000_000,
+    east: Math.round(Math.min(180, lng + dLng) * 1_000_000) / 1_000_000,
+    west: Math.round(Math.max(-180, lng - dLng) * 1_000_000) / 1_000_000,
+  };
+}
+
+export function getNeighbourhoodBounds(ref: CameroonNeighbourhoodReference): MapBoundingBox {
+  const half = ref.halfDeg ?? 0.015;
+  return {
+    north: Math.round((ref.lat + half) * 1_000_000) / 1_000_000,
+    south: Math.round((ref.lat - half) * 1_000_000) / 1_000_000,
+    east: Math.round((ref.lng + half) * 1_000_000) / 1_000_000,
+    west: Math.round((ref.lng - half) * 1_000_000) / 1_000_000,
+  };
+}
+
+export interface ParsedLocationQuery {
+  raw: string;
+  normalized: string;
+  tokens: string[];
+  neighbourhood?: string | null;
+  citySlug?: string | null;
+  cityName?: string | null;
+  regionCode?: string | null;
+  countryCode?: string | null;
+  division?: string | null;
+  subdivision?: string | null;
+  center?: { lat: number; lng: number } | null;
+  bounds?: MapBoundingBox | null;
+  matchedKind?: 'neighbourhood' | 'city' | 'country' | null;
+}
+
+/**
+ * Parses natural & compound hierarchical queries such as:
+ * - "Bastos, Yaoundé"
+ * - "Bonamoussadi, Douala"
+ * - "Douala"
+ * - "Cameroon" / "Cameroun"
+ * Handles accents (Yaoundé === Yaounde) and ordering without fabricating coordinates.
+ */
+export function parseLocationQuery(raw: string): ParsedLocationQuery {
+  const trimmed = raw.trim();
+  const normalized = normalizeGeoText(trimmed);
+  const parts = trimmed
+    .split(/[,;/]+/)
+    .map((p) => normalizeGeoText(p))
+    .filter(Boolean);
+
+  const result: ParsedLocationQuery = {
+    raw: trimmed,
+    normalized,
+    tokens: normalized ? normalized.split(' ') : [],
+  };
+
+  if (!normalized) return result;
+
+  if (normalized === 'cameroon' || normalized === 'cameroun' || normalized === 'cm') {
+    return {
+      ...result,
+      countryCode: 'CM',
+      center: { lat: CAMEROON_DEFAULT_CENTER.lat, lng: CAMEROON_DEFAULT_CENTER.lng },
+      bounds: CAMEROON_COUNTRY_BOUNDS,
+      matchedKind: 'country',
+    };
+  }
+
+  // First attempt: exact or prefix match on a neighbourhood paired with optional city hint
+  let matchedCitySlug: string | null = null;
+  for (const [slug, info] of Object.entries(CAMEROON_CITY_CENTROIDS)) {
+    const cityNorm = normalizeGeoText(info.nameEn);
+    if (parts.some((p) => p === cityNorm || p === slug) || normalized === cityNorm || normalized === slug) {
+      matchedCitySlug = slug;
+      break;
+    }
+  }
+  if (!matchedCitySlug) {
+    for (const [slug, info] of Object.entries(CAMEROON_CITY_CENTROIDS)) {
+      const cityNorm = normalizeGeoText(info.nameEn);
+      if (normalized.includes(cityNorm) && cityNorm.length >= 4) {
+        matchedCitySlug = slug;
+        break;
+      }
+    }
+  }
+
+  const candidateHoods = matchedCitySlug
+    ? CAMEROON_NEIGHBOURHOOD_CENTROIDS.filter((h) => h.citySlug === matchedCitySlug)
+    : CAMEROON_NEIGHBOURHOOD_CENTROIDS;
+
+  const findHood = (pool: CameroonNeighbourhoodReference[]) => {
+    for (const h of pool) {
+      const hNorm = normalizeGeoText(h.name);
+      if (parts.some((p) => p === hNorm || p === normalizeGeoText(h.slug))) return h;
+    }
+    for (const h of pool) {
+      const hNorm = normalizeGeoText(h.name);
+      if (hNorm.length >= 3 && normalized.includes(hNorm)) return h;
+    }
+    for (const h of pool) {
+      const hNorm = normalizeGeoText(h.name);
+      if (parts.length > 0 && parts[0].length >= 3 && hNorm.startsWith(parts[0])) return h;
+    }
+    return null;
+  };
+
+  const hood = findHood(candidateHoods) ?? (matchedCitySlug ? findHood(CAMEROON_NEIGHBOURHOOD_CENTROIDS) : null);
+
+  if (hood) {
+    return {
+      ...result,
+      countryCode: 'CM',
+      regionCode: hood.regionCode,
+      citySlug: hood.citySlug,
+      cityName: hood.cityNameEn,
+      division: hood.division ?? null,
+      subdivision: hood.subdivision ?? null,
+      neighbourhood: hood.name,
+      center: { lat: hood.lat, lng: hood.lng },
+      bounds: getNeighbourhoodBounds(hood),
+      matchedKind: 'neighbourhood',
+    };
+  }
+
+  if (matchedCitySlug) {
+    const cityInfo = CAMEROON_CITY_CENTROIDS[matchedCitySlug];
+    return {
+      ...result,
+      countryCode: 'CM',
+      regionCode: cityInfo.regionCode,
+      citySlug: matchedCitySlug,
+      cityName: cityInfo.nameEn,
+      center: { lat: cityInfo.lat, lng: cityInfo.lng },
+      bounds: computeBoundingBoxFromCenter(cityInfo.lat, cityInfo.lng, 11),
+      matchedKind: 'city',
+    };
+  }
+
+  return result;
+}
+
+export function getQuarterSearchArea(
+  neighbourhoodName: string | null | undefined,
+  citySlug?: string | null,
+): { lat: number; lng: number; bounds: MapBoundingBox; ref: CameroonNeighbourhoodReference } | null {
+  const norm = normalizeGeoText(neighbourhoodName);
+  if (!norm) return null;
+  const cityNorm = citySlug ? normalizeGeoText(citySlug) : null;
+  const match = CAMEROON_NEIGHBOURHOOD_CENTROIDS.find((h) => {
+    const nameMatch = normalizeGeoText(h.name) === norm || normalizeGeoText(h.slug) === norm;
+    if (!nameMatch) return false;
+    return cityNorm ? normalizeGeoText(h.citySlug) === cityNorm : true;
+  });
+  if (!match) return null;
+  return {
+    lat: match.lat,
+    lng: match.lng,
+    bounds: getNeighbourhoodBounds(match),
+    ref: match,
+  };
+}
+
+export function isVerifiedListingOrAdvertiser(
+  property: Pick<PropertyListing, 'propertyVerificationStatus' | 'advertiser'>,
+): boolean {
+  return (
+    property.propertyVerificationStatus === 'VERIFIED' ||
+    property.advertiser?.verificationStatus === 'verified' ||
+    property.advertiser?.agencyVerificationStatus === 'verified'
+  );
+}
 
 export function isValidCoordinatePair(
   lat: number | null | undefined,
@@ -185,6 +428,7 @@ export function sanitizePublicPropertyLocation<
     | 'id'
     | 'address'
     | 'streetOrLandmark'
+    | 'streetName'
     | 'latitude'
     | 'longitude'
     | 'locationPrecision'
@@ -200,6 +444,7 @@ export function sanitizePublicPropertyLocation<
     return {
       ...property,
       address: property.locationVisibility === 'approximate' ? null : property.address,
+      streetName: property.locationVisibility === 'approximate' ? null : property.streetName ?? null,
       streetOrLandmark:
         property.locationVisibility === 'approximate' ? null : property.streetOrLandmark ?? null,
       latitude: null,
@@ -218,6 +463,7 @@ export function sanitizePublicPropertyLocation<
     return {
       ...property,
       address: null,
+      streetName: null,
       streetOrLandmark: null,
       latitude: displaced.lat,
       longitude: displaced.lng,
@@ -383,4 +629,90 @@ export function clusterPropertiesForMap(
   }
 
   return clusters;
+}
+
+export interface DuplicateCoordinateGroup {
+  groupKey: string;
+  latitude: number;
+  longitude: number;
+  citySlug: string;
+  maxDistanceMeters: number;
+  listings: Array<{
+    id: string;
+    title: string;
+    neighbourhood: string | null;
+    citySlug: string;
+    coordinateStatus?: CoordinateStatus;
+    moderationStatus?: PropertyListing['moderationStatus'];
+    latitude: number;
+    longitude: number;
+  }>;
+}
+
+/**
+ * Flags listings placed at identical or near-identical coordinates (within `maxDistanceMeters`,
+ * default 35m) in the same city so admins can spot duplicate submissions or city-centroid spam.
+ */
+export function detectDuplicateCoordinatePairs(
+  listings: ReadonlyArray<
+    Pick<
+      PropertyListing,
+      'id' | 'title' | 'neighbourhood' | 'citySlug' | 'coordinateStatus' | 'moderationStatus' | 'latitude' | 'longitude'
+    >
+  >,
+  maxDistanceMeters = 35,
+): DuplicateCoordinateGroup[] {
+  const valid = listings.filter((l) => isValidCoordinatePair(l.latitude, l.longitude));
+  const visited = new Set<string>();
+  const groups: DuplicateCoordinateGroup[] = [];
+
+  for (let i = 0; i < valid.length; i++) {
+    const seed = valid[i];
+    if (visited.has(seed.id)) continue;
+    const members = [seed];
+    let maxDistM = 0;
+
+    for (let j = i + 1; j < valid.length; j++) {
+      const candidate = valid[j];
+      if (visited.has(candidate.id)) continue;
+      if (candidate.citySlug !== seed.citySlug) continue;
+      const distKm = calculateHaversineDistanceKm(
+        seed.latitude as number,
+        seed.longitude as number,
+        candidate.latitude as number,
+        candidate.longitude as number,
+      );
+      const distM = distKm * 1000;
+      if (distM <= maxDistanceMeters) {
+        members.push(candidate);
+        visited.add(candidate.id);
+        if (distM > maxDistM) maxDistM = distM;
+      }
+    }
+
+    if (members.length >= 2) {
+      visited.add(seed.id);
+      const avgLat = members.reduce((s, m) => s + (m.latitude as number), 0) / members.length;
+      const avgLng = members.reduce((s, m) => s + (m.longitude as number), 0) / members.length;
+      groups.push({
+        groupKey: `dup-${seed.citySlug}-${avgLat.toFixed(5)}-${avgLng.toFixed(5)}`,
+        latitude: Math.round(avgLat * 1_000_000) / 1_000_000,
+        longitude: Math.round(avgLng * 1_000_000) / 1_000_000,
+        citySlug: seed.citySlug,
+        maxDistanceMeters: Math.round(maxDistM),
+        listings: members.map((m) => ({
+          id: m.id,
+          title: m.title,
+          neighbourhood: m.neighbourhood,
+          citySlug: m.citySlug,
+          coordinateStatus: m.coordinateStatus,
+          moderationStatus: m.moderationStatus,
+          latitude: m.latitude as number,
+          longitude: m.longitude as number,
+        })),
+      });
+    }
+  }
+
+  return groups;
 }

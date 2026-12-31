@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Send,
 } from 'lucide-react';
+import { RentcamSkeletonStats } from './brand/RentcamLoader';
 import { formatMinorUnitsMoney } from '../../shared/constants/cameroon';
 import { LEGAL_DISCLAIMER_EN, LEGAL_DISCLAIMER_FR } from '../../shared/constants/marketplace';
 import { getTranslations } from '../../shared/i18n/translations';
@@ -174,17 +175,17 @@ export function BuyerDashboard({
 
   if (!session) {
     return (
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center">
+      <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center">
         <h2 className="font-display text-xl font-bold text-[#141A17]">
           {t.transactions.buyerDashboardTab}
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#4F5B54]">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#4B5750]">
           Sign in to manage purchase offers, view scheduled property inspections, message sellers, and review saved properties.
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#195843]"
+          className="mt-5 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
         >
           {t.auth.signInCta}
         </button>
@@ -194,19 +195,19 @@ export function BuyerDashboard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2DFD7] bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E4DF] bg-white p-6">
         <div>
           <h2 className="font-display text-xl font-bold text-[#141A17]">
             {t.transactions.buyerDashboardTab}
           </h2>
-          <p className="mt-1 text-sm text-[#4F5B54]">
+          <p className="mt-1 text-sm text-[#4B5750]">
             Track your offers, viewing appointments (Africa/Douala), seller messages, and saved listings.
           </p>
         </div>
         <button
           type="button"
           onClick={loadBuyerDashboard}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2 text-xs font-semibold text-[#0F3D2E]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2 text-xs font-semibold text-[#14532D]"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>Refresh</span>
@@ -214,25 +215,29 @@ export function BuyerDashboard({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          { label: 'Purchase Offers', value: data?.offers.length ?? 0 },
-          { label: 'Viewings', value: data?.viewings.length ?? 0 },
-          { label: 'Conversations', value: data?.conversations.length ?? 0 },
-          { label: 'Saved Properties', value: data?.savedProperties.length ?? 0 },
-          { label: 'Recently Viewed', value: data?.recentlyViewed.length ?? 0 },
-        ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-            <p className="text-[11px] font-medium text-[#4F5B54]">{kpi.label}</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#141A17]">
-              {loading ? '—' : kpi.value}
-            </p>
-          </div>
-        ))}
-      </div>
+      {loading && !data ? (
+        <RentcamSkeletonStats count={5} columnsClassName="grid-cols-2 sm:grid-cols-5" />
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 rentcam-fade-in">
+          {[
+            { label: 'Purchase Offers', value: data?.offers.length ?? 0 },
+            { label: 'Viewings', value: data?.viewings.length ?? 0 },
+            { label: 'Conversations', value: data?.conversations.length ?? 0 },
+            { label: 'Saved Properties', value: data?.savedProperties.length ?? 0 },
+            { label: 'Recently Viewed', value: data?.recentlyViewed.length ?? 0 },
+          ].map((kpi) => (
+            <div key={kpi.label} className="rounded-xl border border-[#E2E4DF] bg-white p-4 rentcam-card-hover">
+              <p className="text-[11px] font-medium text-[#4B5750]">{kpi.label}</p>
+              <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#141A17]">
+                {kpi.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3.5 text-xs font-semibold text-[#0F3D2E]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3.5 text-xs font-semibold text-[#14532D]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -246,7 +251,7 @@ export function BuyerDashboard({
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 rounded-xl border border-[#E2DFD7] bg-white p-2">
+      <div className="flex flex-wrap gap-2 rounded-xl border border-[#E2E4DF] bg-white p-2">
         {(
           [
             { id: 'offers', label: `Offers (${data?.offers.length ?? 0})`, icon: Gavel },
@@ -264,8 +269,8 @@ export function BuyerDashboard({
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold ${
                 activeTab === tab.id
-                  ? 'bg-[#0F3D2E] text-white'
-                  : 'text-[#4F5B54] hover:bg-[#F7F6F2] hover:text-[#141A17]'
+                  ? 'bg-[#14532D] text-white'
+                  : 'text-[#4B5750] hover:bg-[#F7F7F5] hover:text-[#141A17]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -278,23 +283,23 @@ export function BuyerDashboard({
       {/* TAB: OFFERS */}
       {activeTab === 'offers' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#B68D40]/40 bg-[#FAF6EC] p-3.5 text-xs text-[#6B4F12]">
+          <div className="rounded-xl border border-[#F28C28]/40 bg-[#FAF6EC] p-3.5 text-xs text-[#6B4F12]">
             {language === 'fr' ? LEGAL_DISCLAIMER_FR : LEGAL_DISCLAIMER_EN}
           </div>
 
           {!data || data.offers.length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-sm text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-sm text-[#4B5750]">
               You have not submitted any purchase offers yet. Open any property, land plot, or commercial sale listing to submit an offer.
             </div>
           ) : (
             data.offers.map((offer) => (
               <div
                 key={offer.id}
-                className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3"
+                className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-wide text-[#4F5B54]">
+                    <p className="font-mono text-[11px] uppercase tracking-wide text-[#4B5750]">
                       {offer.status} · {offer.propertyCity} · Seller: {offer.sellerName}
                     </p>
                     <h3 className="font-display text-base font-bold text-[#141A17]">
@@ -303,7 +308,7 @@ export function BuyerDashboard({
                   </div>
 
                   <div className="text-right">
-                    <p className="font-mono text-base font-bold tabular-nums text-[#0F3D2E]">
+                    <p className="font-mono text-base font-bold tabular-nums text-[#14532D]">
                       Offer: {formatMinorUnitsMoney(offer.offerAmountMinorUnits, offer.currency, language)}
                     </p>
                     {offer.counterAmountMinorUnits !== null && (
@@ -318,17 +323,17 @@ export function BuyerDashboard({
                 </div>
 
                 {offer.sellerNotes && (
-                  <p className="rounded-lg bg-[#F7F6F2] p-2.5 text-xs text-[#4F5B54]">
+                  <p className="rounded-lg bg-[#F7F7F5] p-2.5 text-xs text-[#4B5750]">
                     <strong>Seller response:</strong> {offer.sellerNotes}
                   </p>
                 )}
 
                 {offer.history.length > 0 && (
-                  <div className="border-t border-[#EFECE6] pt-2.5">
+                  <div className="border-t border-[#EFEFEA] pt-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[#78837C]">
                       Offer History
                     </p>
-                    <div className="mt-1.5 space-y-1 text-xs text-[#4F5B54]">
+                    <div className="mt-1.5 space-y-1 text-xs text-[#4B5750]">
                       {offer.history.map((h) => (
                         <p key={h.id} className="font-mono text-[11px]">
                           {formatDoualaDateTime(h.createdAt, language)} · {h.toStatus} ·{' '}
@@ -346,7 +351,7 @@ export function BuyerDashboard({
                       <button
                         type="button"
                         onClick={() => handleOfferAction(offer.id, 'accept_counter')}
-                        className="rounded-lg bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white"
+                        className="rounded-lg bg-[#14532D] px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {t.transactions.acceptCounterAction}
                       </button>
@@ -363,7 +368,7 @@ export function BuyerDashboard({
                     <button
                       type="button"
                       onClick={() => handleOfferAction(offer.id, 'withdraw')}
-                      className="rounded-lg border border-[#E2DFD7] px-3.5 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                      className="rounded-lg border border-[#E2E4DF] px-3.5 py-1.5 text-xs font-semibold text-[#4B5750]"
                     >
                       {t.transactions.withdrawOfferAction}
                     </button>
@@ -379,21 +384,21 @@ export function BuyerDashboard({
       {activeTab === 'viewings' && (
         <div className="space-y-4">
           {!data || data.viewings.length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-sm text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-8 text-center text-sm text-[#4B5750]">
               No property viewing appointments scheduled yet.
             </div>
           ) : (
             data.viewings.map((v) => (
-              <div key={v.id} className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+              <div key={v.id} className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-wide text-[#4F5B54]">
+                    <p className="font-mono text-[11px] uppercase tracking-wide text-[#4B5750]">
                       {v.status} · {v.propertyCity} · {v.sellerName}
                     </p>
                     <h3 className="font-display text-base font-bold text-[#141A17]">
                       {v.propertyTitle}
                     </h3>
-                    <p className="mt-1 font-mono text-xs text-[#0F3D2E]">
+                    <p className="mt-1 font-mono text-xs text-[#14532D]">
                       {formatDoualaDateTime(v.scheduledStartAt, language)} ({v.timezone})
                     </p>
                   </div>
@@ -403,7 +408,7 @@ export function BuyerDashboard({
                         <button
                           type="button"
                           onClick={() => handleViewingAction(v.id, 'accept')}
-                          className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white"
+                          className="rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           Confirm New Time
                         </button>
@@ -420,7 +425,7 @@ export function BuyerDashboard({
                       <button
                         type="button"
                         onClick={() => handleViewingAction(v.id, 'cancel', 'Cancelled by buyer')}
-                        className="rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                        className="rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
                       >
                         Cancel Viewing
                       </button>
@@ -444,21 +449,21 @@ export function BuyerDashboard({
       {/* TAB: MESSAGES */}
       {activeTab === 'messages' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-2 rounded-xl border border-[#E2DFD7] bg-white p-4 lg:col-span-5">
+          <div className="space-y-2 rounded-xl border border-[#E2E4DF] bg-white p-4 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-bold text-[#141A17]">Threads</h3>
               {onOpenFullMessaging && (
                 <button
                   type="button"
                   onClick={() => onOpenFullMessaging(selectedConv?.id)}
-                  className="text-[11px] font-semibold text-[#0F3D2E] hover:underline"
+                  className="text-[11px] font-semibold text-[#14532D] hover:underline"
                 >
                   {language === 'fr' ? 'Ouvrir messagerie temps reel' : 'Open Full Messenger'}
                 </button>
               )}
             </div>
             {!data || data.conversations.length === 0 ? (
-              <p className="text-xs text-[#4F5B54]">No active seller conversations yet.</p>
+              <p className="text-xs text-[#4B5750]">No active seller conversations yet.</p>
             ) : (
               data.conversations.map((conv) => (
                 <button
@@ -467,39 +472,39 @@ export function BuyerDashboard({
                   onClick={() => loadThread(conv)}
                   className={`w-full rounded-lg border p-3 text-left transition-colors ${
                     selectedConv?.id === conv.id
-                      ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                      : 'border-[#E2DFD7] bg-[#F7F6F2] hover:border-[#0F3D2E]/50'
+                      ? 'border-[#14532D] bg-[#ECF5EF]'
+                      : 'border-[#E2E4DF] bg-[#F7F7F5] hover:border-[#14532D]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-xs font-bold text-[#141A17]">{conv.propertyTitle}</p>
                     {conv.buyerUnreadCount > 0 && (
-                      <span className="rounded bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] text-white">
+                      <span className="rounded bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] text-white">
                         {conv.buyerUnreadCount}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[#4F5B54]">
+                  <p className="mt-0.5 text-[11px] text-[#4B5750]">
                     {conv.agencyName || conv.sellerName} · {conv.propertyCity}
                   </p>
-                  <p className="mt-1 line-clamp-1 text-xs text-[#4F5B54]">{conv.lastMessagePreview}</p>
+                  <p className="mt-1 line-clamp-1 text-xs text-[#4B5750]">{conv.lastMessagePreview}</p>
                 </button>
               ))
             )}
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-[#E2DFD7] bg-white p-5 lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-xl border border-[#E2E4DF] bg-white p-5 lg:col-span-7">
             {!selectedConv ? (
-              <p className="my-12 text-center text-xs text-[#4F5B54]">
+              <p className="my-12 text-center text-xs text-[#4B5750]">
                 Select a conversation thread to view messages and reply to the seller or agency.
               </p>
             ) : (
               <>
-                <div className="border-b border-[#EFECE6] pb-3">
+                <div className="border-b border-[#EFEFEA] pb-3">
                   <p className="font-display text-sm font-bold text-[#141A17]">
                     {selectedConv.propertyTitle}
                   </p>
-                  <p className="text-xs text-[#4F5B54]">
+                  <p className="text-xs text-[#4B5750]">
                     With {selectedConv.agencyName || selectedConv.sellerName} ·{' '}
                     {formatMinorUnitsMoney(selectedConv.propertyPriceMinorUnits, 'XAF', language)}
                   </p>
@@ -513,8 +518,8 @@ export function BuyerDashboard({
                         key={m.id}
                         className={`max-w-[85%] rounded-xl p-3 text-xs ${
                           isMine
-                            ? 'ml-auto bg-[#0F3D2E] text-white'
-                            : 'bg-[#F7F6F2] text-[#141A17]'
+                            ? 'ml-auto bg-[#14532D] text-white'
+                            : 'bg-[#F7F7F5] text-[#141A17]'
                         }`}
                       >
                         <p>{m.body}</p>
@@ -530,18 +535,18 @@ export function BuyerDashboard({
                   })}
                 </div>
 
-                <form onSubmit={handleSendReply} className="flex gap-2 border-t border-[#EFECE6] pt-3">
+                <form onSubmit={handleSendReply} className="flex gap-2 border-t border-[#EFEFEA] pt-3">
                   <input
                     type="text"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Write a reply..."
-                    className="flex-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#141A17]"
+                    className="flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17]"
                   />
                   <button
                     type="submit"
                     disabled={sendingMsg || !replyText.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>Send</span>
@@ -561,7 +566,7 @@ export function BuyerDashboard({
               Saved Properties ({data?.savedProperties.length ?? 0})
             </h3>
             {!data || data.savedProperties.length === 0 ? (
-              <p className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-xs text-[#4F5B54]">
+              <p className="rounded-xl border border-[#E2E4DF] bg-white p-6 text-xs text-[#4B5750]">
                 No saved properties yet.
               </p>
             ) : (
@@ -571,7 +576,7 @@ export function BuyerDashboard({
                     key={prop.id}
                     type="button"
                     onClick={() => onSelectProperty(prop)}
-                    className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-white text-left hover:border-[#0F3D2E]"
+                    className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-white text-left hover:border-[#14532D]"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden">
                       <PropertyPhoto
@@ -583,13 +588,13 @@ export function BuyerDashboard({
                       />
                     </div>
                     <div className="p-3.5">
-                      <p className="font-mono text-sm font-bold text-[#0F3D2E]">
+                      <p className="font-mono text-sm font-bold text-[#14532D]">
                         {formatMinorUnitsMoney(prop.priceMinorUnits, prop.currency, language)}
                       </p>
                       <p className="mt-0.5 line-clamp-1 text-sm font-semibold text-[#141A17]">
                         {prop.title}
                       </p>
-                      <p className="text-xs text-[#4F5B54]">{prop.cityName}</p>
+                      <p className="text-xs text-[#4B5750]">{prop.cityName}</p>
                     </div>
                   </button>
                 ))}
@@ -599,11 +604,11 @@ export function BuyerDashboard({
 
           <div>
             <h3 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-[#141A17]">
-              <Eye className="h-4 w-4 text-[#0F3D2E]" />
+              <Eye className="h-4 w-4 text-[#14532D]" />
               <span>Recently Viewed ({data?.recentlyViewed.length ?? 0})</span>
             </h3>
             {!data || data.recentlyViewed.length === 0 ? (
-              <p className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-xs text-[#4F5B54]">
+              <p className="rounded-xl border border-[#E2E4DF] bg-white p-6 text-xs text-[#4B5750]">
                 Properties you inspect appear here.
               </p>
             ) : (
@@ -613,7 +618,7 @@ export function BuyerDashboard({
                     key={prop.id}
                     type="button"
                     onClick={() => onSelectProperty(prop)}
-                    className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-white text-left hover:border-[#0F3D2E]"
+                    className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-white text-left hover:border-[#14532D]"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden">
                       <PropertyPhoto
@@ -625,13 +630,13 @@ export function BuyerDashboard({
                       />
                     </div>
                     <div className="p-3.5">
-                      <p className="font-mono text-sm font-bold text-[#0F3D2E]">
+                      <p className="font-mono text-sm font-bold text-[#14532D]">
                         {formatMinorUnitsMoney(prop.priceMinorUnits, prop.currency, language)}
                       </p>
                       <p className="mt-0.5 line-clamp-1 text-sm font-semibold text-[#141A17]">
                         {prop.title}
                       </p>
-                      <p className="text-xs text-[#4F5B54]">{prop.cityName}</p>
+                      <p className="text-xs text-[#4B5750]">{prop.cityName}</p>
                     </div>
                   </button>
                 ))}
@@ -643,16 +648,16 @@ export function BuyerDashboard({
 
       {/* TAB: NOTIFICATIONS */}
       {activeTab === 'notifications' && (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 divide-y divide-[#EFECE6]">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 divide-y divide-[#EFEFEA]">
           {!data || data.notifications.length === 0 ? (
-            <p className="py-4 text-xs text-[#4F5B54]">No transaction alerts yet.</p>
+            <p className="py-4 text-xs text-[#4B5750]">No transaction alerts yet.</p>
           ) : (
             data.notifications.map((n) => (
               <div key={n.id} className="py-3">
                 <p className="text-xs font-semibold text-[#141A17]">
                   {language === 'fr' ? n.titleFr : n.titleEn}
                 </p>
-                <p className="mt-0.5 text-xs text-[#4F5B54]">
+                <p className="mt-0.5 text-xs text-[#4B5750]">
                   {language === 'fr' ? n.bodyFr : n.bodyEn}
                 </p>
                 <p className="mt-1 font-mono text-[10px] text-[#78837C]">

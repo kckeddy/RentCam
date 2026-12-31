@@ -17,6 +17,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  RentcamEmptyState,
+  RentcamSectionLoader,
+  RentcamSkeletonGrid,
+} from './brand/RentcamLoader';
 import { CAMEROON_CITIES, formatMinorUnitsMoney } from '../../shared/constants/cameroon';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
@@ -300,14 +305,14 @@ export function GuesthouseMarketplace({
               setBookingRoom(null);
               onClearInitialGuesthouse?.();
             }}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E2DFD7] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:bg-[#F7F6F2]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E2E4DF] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:bg-[#F7F7F5]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{language === 'fr' ? 'Retour aux maisons d’hotes' : 'Back to Guesthouses'}</span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#4F5B54]">
-            <MapPin className="h-3.5 w-3.5 text-[#0F3D2E]" />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5750]">
+            <MapPin className="h-3.5 w-3.5 text-[#14532D]" />
             <span>
               {activeGuesthouse.neighbourhood ? `${activeGuesthouse.neighbourhood}, ` : ''}
               {activeGuesthouse.cityName}
@@ -315,7 +320,7 @@ export function GuesthouseMarketplace({
             {activeGuesthouse.advertiser?.verificationStatus === 'verified' && (
               <>
                 <span>·</span>
-                <span className="inline-flex items-center gap-1 font-medium text-[#0F3D2E]">
+                <span className="inline-flex items-center gap-1 font-medium text-[#14532D]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {t.marketplace.verifiedAdvertiser}
                 </span>
@@ -325,7 +330,7 @@ export function GuesthouseMarketplace({
               <>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#141A17]">
-                  <Star className="h-3.5 w-3.5 fill-[#B68D40] text-[#B68D40]" />
+                  <Star className="h-3.5 w-3.5 fill-[#F28C28] text-[#F28C28]" />
                   {activeGuesthouse.reviewSummary.averageRating} ({activeGuesthouse.reviewSummary.reviewCount})
                 </span>
               </>
@@ -340,7 +345,7 @@ export function GuesthouseMarketplace({
                   }
                   onStartGuesthouseChat(activeGuesthouse);
                 }}
-                className="ml-2 inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#195843]"
+                className="ml-2 inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F4224]"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>{language === 'fr' ? 'Contacter l’hote' : 'Message Host'}</span>
@@ -352,7 +357,7 @@ export function GuesthouseMarketplace({
         {/* Guesthouse Hero & Facts */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
-            <div className="overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white">
+            <div className="overflow-hidden rounded-2xl border border-[#E2E4DF] bg-white">
               <div className="aspect-[16/9] w-full overflow-hidden">
                 <PropertyPhoto
                   src={activeGuesthouse.coverPhotoUrl}
@@ -363,9 +368,9 @@ export function GuesthouseMarketplace({
                 />
               </div>
               {activeGuesthouse.galleryPhotos.length > 1 && (
-                <div className="grid grid-cols-4 gap-2 border-t border-[#E2DFD7] p-3">
+                <div className="grid grid-cols-4 gap-2 border-t border-[#E2E4DF] p-3">
                   {activeGuesthouse.galleryPhotos.slice(1, 5).map((url, idx) => (
-                    <div key={url + idx} className="aspect-[4/3] overflow-hidden rounded-lg bg-[#F7F6F2]">
+                    <div key={url + idx} className="aspect-[4/3] overflow-hidden rounded-lg bg-[#F7F7F5]">
                       <img src={url} alt="" className="h-full w-full object-cover" />
                     </div>
                   ))}
@@ -373,10 +378,10 @@ export function GuesthouseMarketplace({
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#E2DFD7] bg-white p-6">
+            <div className="rounded-2xl border border-[#E2E4DF] bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#B68D40]">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#F28C28]">
                     {activeGuesthouse.guesthouseType.replace(/_/g, ' ')} · {activeGuesthouse.cityName}
                   </p>
                   <h2 className="mt-1 font-display text-2xl font-bold text-[#141A17]">
@@ -385,8 +390,8 @@ export function GuesthouseMarketplace({
                 </div>
                 {activeGuesthouse.startingNightlyRateMinorUnits !== null && (
                   <div className="text-right">
-                    <p className="text-[11px] text-[#4F5B54]">{t.hospitality.nightlyFrom}</p>
-                    <p className="font-mono text-xl font-bold tabular-nums text-[#0F3D2E]">
+                    <p className="text-[11px] text-[#4B5750]">{t.hospitality.nightlyFrom}</p>
+                    <p className="font-mono text-xl font-bold tabular-nums text-[#14532D]">
                       {formatMinorUnitsMoney(
                         activeGuesthouse.startingNightlyRateMinorUnits,
                         activeGuesthouse.defaultCurrency,
@@ -397,33 +402,33 @@ export function GuesthouseMarketplace({
                 )}
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-[#4F5B54]">
+              <p className="mt-4 text-sm leading-relaxed text-[#4B5750]">
                 {activeGuesthouse.description || activeGuesthouse.shortSummary}
               </p>
 
               {/* Check-in / Check-out & Rules */}
-              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[#E2DFD7] pt-5 sm:grid-cols-3">
-                <div className="rounded-xl bg-[#F7F6F2] p-3.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4F5B54]">
-                    <Clock className="h-3.5 w-3.5 text-[#0F3D2E]" />
+              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[#E2E4DF] pt-5 sm:grid-cols-3">
+                <div className="rounded-xl bg-[#F7F7F5] p-3.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4B5750]">
+                    <Clock className="h-3.5 w-3.5 text-[#14532D]" />
                     {language === 'fr' ? 'Arrivee / Depart' : 'Check-in / Check-out'}
                   </p>
                   <p className="mt-1 font-mono text-sm font-bold text-[#141A17]">
                     {details?.checkInTime ?? '14:00'} · {details?.checkOutTime ?? '11:00'}
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#F7F6F2] p-3.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4F5B54]">
-                    <BedDouble className="h-3.5 w-3.5 text-[#0F3D2E]" />
+                <div className="rounded-xl bg-[#F7F7F5] p-3.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4B5750]">
+                    <BedDouble className="h-3.5 w-3.5 text-[#14532D]" />
                     {language === 'fr' ? 'Capacite & Chambres' : 'Capacity & Rooms'}
                   </p>
                   <p className="mt-1 font-mono text-sm font-bold text-[#141A17]">
                     {activeGuesthouse.roomTypesCount} categories · {activeGuesthouse.totalRoomUnits} units
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#F7F6F2] p-3.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4F5B54]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#0F3D2E]" />
+                <div className="rounded-xl bg-[#F7F7F5] p-3.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#4B5750]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#14532D]" />
                     {language === 'fr' ? 'Annulation' : 'Cancellation'}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-[#141A17]">
@@ -433,7 +438,7 @@ export function GuesthouseMarketplace({
               </div>
 
               {details?.houseRules && (
-                <div className="mt-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs leading-relaxed text-[#4F5B54]">
+                <div className="mt-4 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs leading-relaxed text-[#4B5750]">
                   <p className="font-semibold text-[#141A17]">
                     {language === 'fr' ? 'Reglement interieur' : 'House Rules'}
                   </p>
@@ -445,8 +450,8 @@ export function GuesthouseMarketplace({
               )}
 
               {activeGuesthouse.amenities.length > 0 && (
-                <div className="mt-5 border-t border-[#E2DFD7] pt-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#4F5B54]">
+                <div className="mt-5 border-t border-[#E2E4DF] pt-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5750]">
                     {t.marketplace.amenities}
                   </p>
                   <p className="mt-1.5 text-xs text-[#141A17]">
@@ -459,12 +464,12 @@ export function GuesthouseMarketplace({
 
           {/* Right Stay Date & Guest Selector */}
           <div className="lg:col-span-4">
-            <div className="sticky top-6 rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-4">
+            <div className="sticky top-6 rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-4">
               <h3 className="font-display text-lg font-bold text-[#141A17]">
                 {language === 'fr' ? 'Vos dates de sejour' : 'Select Stay Dates'}
               </h3>
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.checkIn}
                   <input
                     type="date"
@@ -477,22 +482,22 @@ export function GuesthouseMarketplace({
                         setCheckOutDate(addDaysToDateOnly(nextIn, 1));
                       }
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 font-mono text-xs text-[#141A17]"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 font-mono text-xs text-[#141A17]"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.checkOut}
                   <input
                     type="date"
                     min={addDaysToDateOnly(checkInDate, 1)}
                     value={checkOutDate}
                     onChange={(e) => setCheckOutDate(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 font-mono text-xs text-[#141A17]"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 font-mono text-xs text-[#141A17]"
                   />
                 </label>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.adults}
                   <input
                     type="number"
@@ -500,10 +505,10 @@ export function GuesthouseMarketplace({
                     max={20}
                     value={adults}
                     onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.children}
                   <input
                     type="number"
@@ -511,10 +516,10 @@ export function GuesthouseMarketplace({
                     max={15}
                     value={children}
                     onChange={(e) => setChildren(Math.max(0, Number(e.target.value) || 0))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.rooms}
                   <input
                     type="number"
@@ -522,15 +527,15 @@ export function GuesthouseMarketplace({
                     max={10}
                     value={roomsRequested}
                     onChange={(e) => setRoomsRequested(Math.max(1, Number(e.target.value) || 1))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
               </div>
-              <p className="rounded-lg bg-[#F7F6F2] p-3 text-[11px] leading-relaxed text-[#4F5B54]">
+              <p className="rounded-lg bg-[#F7F7F5] p-3 text-[11px] leading-relaxed text-[#4B5750]">
                 {t.hospitality.noPaymentPhase4Notice}
               </p>
               {policy && (
-                <div className="border-t border-[#E2DFD7] pt-3 text-xs text-[#4F5B54]">
+                <div className="border-t border-[#E2E4DF] pt-3 text-xs text-[#4B5750]">
                   <p className="font-semibold text-[#141A17]">
                     {language === 'fr' ? policy.nameFr : policy.nameEn}
                   </p>
@@ -550,7 +555,7 @@ export function GuesthouseMarketplace({
           </h3>
 
           {(activeGuesthouse.roomTypes ?? []).length === 0 ? (
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-sm text-[#4F5B54]">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-6 text-sm text-[#4B5750]">
               {language === 'fr'
                 ? 'Aucune categorie de chambre active configuree pour le moment.'
                 : 'No active room categories configured by the operator yet.'}
@@ -587,9 +592,9 @@ export function GuesthouseMarketplace({
                 return (
                   <div
                     key={room.id}
-                    className="grid grid-cols-1 gap-5 rounded-2xl border border-[#E2DFD7] bg-white p-5 lg:grid-cols-12"
+                    className="grid grid-cols-1 gap-5 rounded-2xl border border-[#E2E4DF] bg-white p-5 lg:grid-cols-12"
                   >
-                    <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F7F6F2] lg:col-span-3">
+                    <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F7F7F5] lg:col-span-3">
                       <PropertyPhoto
                         src={roomCover}
                         alt={room.name}
@@ -605,13 +610,13 @@ export function GuesthouseMarketplace({
                         <h4 className="font-display text-lg font-bold text-[#141A17]">
                           {room.name}
                         </h4>
-                        <span className="font-mono text-xs text-[#4F5B54]">
+                        <span className="font-mono text-xs text-[#4B5750]">
                           {room.bedConfiguration}
                           {room.roomSizeSqm ? ` · ${room.roomSizeSqm} m²` : ''}
                         </span>
                       </div>
 
-                      <p className="text-xs leading-relaxed text-[#4F5B54]">
+                      <p className="text-xs leading-relaxed text-[#4B5750]">
                         {room.description}
                       </p>
 
@@ -621,7 +626,7 @@ export function GuesthouseMarketplace({
                       </p>
 
                       {room.weekendRateMinorUnits !== null && (
-                        <p className="font-mono text-[11px] text-[#4F5B54]">
+                        <p className="font-mono text-[11px] text-[#4B5750]">
                           Weeknight: {formatMinorUnitsMoney(room.nightlyRateMinorUnits, room.currency, language)} · Fri/Sat:{' '}
                           {formatMinorUnitsMoney(room.weekendRateMinorUnits, room.currency, language)}
                         </p>
@@ -642,10 +647,10 @@ export function GuesthouseMarketplace({
                                   title={`${d.stayDate}: ${d.availableUnits} free · ${formatMinorUnitsMoney(d.nightlyRateMinorUnits, room.currency, language)}`}
                                   className={`rounded border px-1 py-1 text-center font-mono text-[10px] ${
                                     d.availableUnits === 0
-                                      ? 'border-[#E2DFD7] bg-[#F7F6F2] text-[#A2ABA5] line-through'
+                                      ? 'border-[#E2E4DF] bg-[#F7F7F5] text-[#A2ABA5] line-through'
                                       : selected
-                                        ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                                        : 'border-[#E2DFD7] bg-white text-[#141A17]'
+                                        ? 'border-[#14532D] bg-[#14532D] text-white'
+                                        : 'border-[#E2E4DF] bg-white text-[#141A17]'
                                   }`}
                                 >
                                   <div>{d.stayDate.slice(8)}</div>
@@ -658,14 +663,14 @@ export function GuesthouseMarketplace({
                       )}
                     </div>
 
-                    <div className="flex flex-col justify-between rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 lg:col-span-3">
+                    <div className="flex flex-col justify-between rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 lg:col-span-3">
                       <div className="space-y-1.5">
-                        <p className="font-mono text-lg font-bold tabular-nums text-[#0F3D2E]">
+                        <p className="font-mono text-lg font-bold tabular-nums text-[#14532D]">
                           {formatMinorUnitsMoney(room.nightlyRateMinorUnits, room.currency, language)}
-                          <span className="text-xs font-normal text-[#4F5B54]"> / night</span>
+                          <span className="text-xs font-normal text-[#4B5750]"> / night</span>
                         </p>
                         {quote.nightsCount > 0 && (
-                          <div className="space-y-0.5 text-xs text-[#4F5B54]">
+                          <div className="space-y-0.5 text-xs text-[#4B5750]">
                             <p className="font-mono tabular-nums">
                               {quote.nightsCount} night(s) × {roomsRequested} room(s):{' '}
                               <span className="font-semibold text-[#141A17]">
@@ -673,7 +678,7 @@ export function GuesthouseMarketplace({
                               </span>
                             </p>
                             {quote.isAvailable ? (
-                              <p className="font-semibold text-[#0F3D2E]">
+                              <p className="font-semibold text-[#14532D]">
                                 {quote.availableUnitsForStay} {t.hospitality.availableRoomsCount}
                               </p>
                             ) : (
@@ -689,7 +694,7 @@ export function GuesthouseMarketplace({
                         type="button"
                         disabled={!quote.isAvailable}
                         onClick={() => startBooking(room)}
-                        className="mt-4 min-h-[42px] w-full rounded-lg bg-[#0F3D2E] px-4 text-xs font-semibold text-white hover:bg-[#195843] disabled:cursor-not-allowed disabled:bg-[#C6CFCB]"
+                        className="mt-4 min-h-[42px] w-full rounded-lg bg-[#14532D] px-4 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:bg-[#C6CFCB]"
                       >
                         {t.hospitality.reserveRoomCta}
                       </button>
@@ -706,10 +711,10 @@ export function GuesthouseMarketplace({
            ==================================================================== */}
         {bookingRoom && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-xl">
-              <div className="flex items-start justify-between gap-4 border-b border-[#E2DFD7] pb-4">
+            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 shadow-xl">
+              <div className="flex items-start justify-between gap-4 border-b border-[#E2E4DF] pb-4">
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#B68D40]">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#F28C28]">
                     Step {bookingStep} of 8 · {activeGuesthouse.name}
                   </p>
                   <h3 className="mt-0.5 font-display text-xl font-bold text-[#141A17]">
@@ -719,7 +724,7 @@ export function GuesthouseMarketplace({
                 <button
                   type="button"
                   onClick={() => setBookingRoom(null)}
-                  className="rounded-lg border border-[#E2DFD7] p-2 text-[#4F5B54] hover:text-[#141A17]"
+                  className="rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#141A17]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -731,7 +736,7 @@ export function GuesthouseMarketplace({
                   <div
                     key={s}
                     className={`h-1.5 rounded-full ${
-                      s <= bookingStep ? 'bg-[#0F3D2E]' : 'bg-[#E2DFD7]'
+                      s <= bookingStep ? 'bg-[#14532D]' : 'bg-[#E2E4DF]'
                     }`}
                   />
                 ))}
@@ -742,7 +747,7 @@ export function GuesthouseMarketplace({
                   <div className="space-y-4">
                     <h4 className="font-semibold text-[#141A17]">1. Select Stay Dates (Africa/Douala)</h4>
                     <div className="grid grid-cols-2 gap-4">
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.checkIn}
                         <input
                           type="date"
@@ -754,17 +759,17 @@ export function GuesthouseMarketplace({
                               setCheckOutDate(addDaysToDateOnly(e.target.value, 1));
                             }
                           }}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.checkOut}
                         <input
                           type="date"
                           min={addDaysToDateOnly(checkInDate, 1)}
                           value={checkOutDate}
                           onChange={(e) => setCheckOutDate(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
                     </div>
@@ -775,7 +780,7 @@ export function GuesthouseMarketplace({
                   <div className="space-y-4">
                     <h4 className="font-semibold text-[#141A17]">2. Guests & Number of Rooms</h4>
                     <div className="grid grid-cols-3 gap-3">
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.adults}
                         <input
                           type="number"
@@ -783,10 +788,10 @@ export function GuesthouseMarketplace({
                           max={20}
                           value={adults}
                           onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.children}
                         <input
                           type="number"
@@ -794,10 +799,10 @@ export function GuesthouseMarketplace({
                           max={15}
                           value={children}
                           onChange={(e) => setChildren(Math.max(0, Number(e.target.value) || 0))}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.rooms}
                         <input
                           type="number"
@@ -805,7 +810,7 @@ export function GuesthouseMarketplace({
                           max={bookingRoom.roomsCount}
                           value={roomsRequested}
                           onChange={(e) => setRoomsRequested(Math.max(1, Number(e.target.value) || 1))}
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
                     </div>
@@ -823,17 +828,17 @@ export function GuesthouseMarketplace({
                           onClick={() => setBookingRoom(rt)}
                           className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left ${
                             rt.id === bookingRoom.id
-                              ? 'border-[#0F3D2E] bg-[#0F3D2E]/5'
-                              : 'border-[#E2DFD7] bg-white'
+                              ? 'border-[#14532D] bg-[#14532D]/5'
+                              : 'border-[#E2E4DF] bg-white'
                           }`}
                         >
                           <div>
                             <p className="font-semibold text-[#141A17]">{rt.name}</p>
-                            <p className="text-xs text-[#4F5B54]">
+                            <p className="text-xs text-[#4B5750]">
                               {rt.bedConfiguration} · Max {rt.maxGuests} guests/room
                             </p>
                           </div>
-                          <span className="font-mono text-sm font-bold text-[#0F3D2E]">
+                          <span className="font-mono text-sm font-bold text-[#14532D]">
                             {formatMinorUnitsMoney(rt.nightlyRateMinorUnits, rt.currency, language)}
                           </span>
                         </button>
@@ -846,9 +851,9 @@ export function GuesthouseMarketplace({
                   <div className="space-y-3">
                     <h4 className="font-semibold text-[#141A17]">4. Live Availability & XAF Price Breakdown</h4>
                     {quoteLoading ? (
-                      <p className="text-xs text-[#4F5B54]">Checking real-time inventory...</p>
+                      <RentcamSectionLoader label="Checking real-time inventory…" compact />
                     ) : liveQuote ? (
-                      <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 space-y-2 text-xs">
+                      <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 space-y-2 text-xs">
                         {!liveQuote.isAvailable && (
                           <p className="font-semibold text-[#B91C1C]">{liveQuote.unavailableReason}</p>
                         )}
@@ -863,12 +868,12 @@ export function GuesthouseMarketplace({
                           </div>
                         ))}
                         {liveQuote.feesMinorUnits > 0 && (
-                          <div className="flex justify-between border-t border-[#E2DFD7] pt-2 font-mono">
+                          <div className="flex justify-between border-t border-[#E2E4DF] pt-2 font-mono">
                             <span>Cleaning & Service Fees</span>
                             <span>{formatMinorUnitsMoney(liveQuote.feesMinorUnits, 'XAF', language)}</span>
                           </div>
                         )}
-                        <div className="flex justify-between border-t border-[#E2DFD7] pt-2 font-mono text-sm font-bold text-[#0F3D2E]">
+                        <div className="flex justify-between border-t border-[#E2E4DF] pt-2 font-mono text-sm font-bold text-[#14532D]">
                           <span>Total ({liveQuote.nightsCount} nights)</span>
                           <span>{formatMinorUnitsMoney(liveQuote.totalMinorUnits, 'XAF', language)}</span>
                         </div>
@@ -881,54 +886,54 @@ export function GuesthouseMarketplace({
                   <div className="space-y-3">
                     <h4 className="font-semibold text-[#141A17]">5. Guest Contact Information</h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         Full Name
                         <input
                           type="text"
                           value={guestName}
                           onChange={(e) => setGuestName(e.target.value)}
                           placeholder="Jean-Paul Mbarga"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         Cameroon Phone (+237)
                         <input
                           type="text"
                           value={guestPhone}
                           onChange={(e) => setGuestPhone(e.target.value)}
                           placeholder="+237 677 12 34 56"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 font-mono text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 font-mono text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         Email Address
                         <input
                           type="email"
                           value={guestEmail}
                           onChange={(e) => setGuestEmail(e.target.value)}
                           placeholder="guest@domain.cm"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 text-sm"
                         />
                       </label>
-                      <label className="text-xs font-medium text-[#4F5B54]">
+                      <label className="text-xs font-medium text-[#4B5750]">
                         Estimated Arrival Time
                         <input
                           type="text"
                           value={arrivalNote}
                           onChange={(e) => setArrivalNote(e.target.value)}
                           placeholder="15:00"
-                          className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 text-sm"
+                          className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 text-sm"
                         />
                       </label>
                     </div>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       Special Requests (Optional)
                       <textarea
                         rows={2}
                         value={specialRequests}
                         onChange={(e) => setSpecialRequests(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 text-sm"
+                        className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 text-sm"
                       />
                     </label>
                   </div>
@@ -937,7 +942,7 @@ export function GuesthouseMarketplace({
                 {bookingStep === 6 && (
                   <div className="space-y-4">
                     <h4 className="font-semibold text-[#141A17]">6. House Rules & Cancellation Policy</h4>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs space-y-2 text-[#4F5B54]">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs space-y-2 text-[#4B5750]">
                       <p className="font-semibold text-[#141A17]">
                         {language === 'fr' ? policy?.nameFr : policy?.nameEn || 'Cancellation Policy'}
                       </p>
@@ -953,7 +958,7 @@ export function GuesthouseMarketplace({
                         type="checkbox"
                         checked={acceptPolicies}
                         onChange={(e) => setAcceptPolicies(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[#0F3D2E]"
+                        className="mt-0.5 h-4 w-4 accent-[#14532D]"
                       />
                       <span>
                         I have reviewed and accept the guesthouse rules and cancellation policy. I understand no online payment is charged in Phase 4.
@@ -965,17 +970,17 @@ export function GuesthouseMarketplace({
                 {bookingStep === 7 && (
                   <div className="space-y-4">
                     <h4 className="font-semibold text-[#141A17]">7. Review & Submit Reservation Request</h4>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs space-y-1.5">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs space-y-1.5">
                       <p className="font-bold text-sm text-[#141A17]">{activeGuesthouse.name}</p>
-                      <p className="text-[#4F5B54]">{bookingRoom.name} × {roomsRequested} room(s)</p>
+                      <p className="text-[#4B5750]">{bookingRoom.name} × {roomsRequested} room(s)</p>
                       <p className="font-mono text-[#141A17]">
                         {checkInDate} → {checkOutDate} ({liveQuote?.nightsCount ?? 1} nights) · {adults} adults, {children} children
                       </p>
-                      <p className="text-[#4F5B54]">
+                      <p className="text-[#4B5750]">
                         Guest: {guestName} · {guestPhone} · {guestEmail}
                       </p>
                       {liveQuote && (
-                        <p className="pt-2 font-mono text-base font-bold text-[#0F3D2E]">
+                        <p className="pt-2 font-mono text-base font-bold text-[#14532D]">
                           Total Estimated Stay: {formatMinorUnitsMoney(liveQuote.totalMinorUnits, 'XAF', language)}
                         </p>
                       )}
@@ -984,7 +989,7 @@ export function GuesthouseMarketplace({
                       </p>
                     </div>
                     {!session && (
-                      <div className="rounded-lg border border-[#B68D40] bg-[#FDFBF5] p-3 text-xs text-[#141A17]">
+                      <div className="rounded-lg border border-[#F28C28] bg-[#FDFBF5] p-3 text-xs text-[#141A17]">
                         Sign in or create an account to submit your reservation request.
                       </div>
                     )}
@@ -993,14 +998,14 @@ export function GuesthouseMarketplace({
 
                 {bookingStep === 8 && confirmedReservation && (
                   <div className="space-y-4 text-center py-4">
-                    <CheckCircle2 className="mx-auto h-12 w-12 text-[#0F3D2E]" />
+                    <CheckCircle2 className="mx-auto h-12 w-12 text-[#14532D]" />
                     <h4 className="font-display text-2xl font-bold text-[#141A17]">
                       Reservation Request Submitted
                     </h4>
-                    <p className="font-mono text-sm font-bold text-[#0F3D2E]">
+                    <p className="font-mono text-sm font-bold text-[#14532D]">
                       Reference: {confirmedReservation.bookingReference}
                     </p>
-                    <p className="mx-auto max-w-md text-xs leading-relaxed text-[#4F5B54]">
+                    <p className="mx-auto max-w-md text-xs leading-relaxed text-[#4B5750]">
                       Status: <strong className="uppercase">{confirmedReservation.status}</strong>. The guesthouse operator has been notified and your selected room inventory is temporarily held while they review your booking.
                     </p>
                     <div className="flex justify-center gap-3 pt-2">
@@ -1010,14 +1015,14 @@ export function GuesthouseMarketplace({
                           setBookingRoom(null);
                           onOpenReservations();
                         }}
-                        className="rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white"
+                        className="rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white"
                       >
                         {t.hospitality.myReservationsTitle}
                       </button>
                       <button
                         type="button"
                         onClick={() => setBookingRoom(null)}
-                        className="rounded-lg border border-[#E2DFD7] px-5 py-2.5 text-xs font-semibold text-[#141A17]"
+                        className="rounded-lg border border-[#E2E4DF] px-5 py-2.5 text-xs font-semibold text-[#141A17]"
                       >
                         Close
                       </button>
@@ -1032,12 +1037,12 @@ export function GuesthouseMarketplace({
                 )}
 
                 {bookingStep < 8 && (
-                  <div className="flex items-center justify-between border-t border-[#E2DFD7] pt-4">
+                  <div className="flex items-center justify-between border-t border-[#E2E4DF] pt-4">
                     <button
                       type="button"
                       disabled={bookingStep === 1}
                       onClick={() => setBookingStep((s) => Math.max(1, s - 1) as typeof bookingStep)}
-                      className="rounded-lg border border-[#E2DFD7] px-4 py-2 text-xs font-semibold text-[#141A17] disabled:opacity-40"
+                      className="rounded-lg border border-[#E2E4DF] px-4 py-2 text-xs font-semibold text-[#141A17] disabled:opacity-40"
                     >
                       Back
                     </button>
@@ -1051,7 +1056,7 @@ export function GuesthouseMarketplace({
                           (bookingStep === 6 && !acceptPolicies)
                         }
                         onClick={() => setBookingStep((s) => Math.min(7, s + 1) as typeof bookingStep)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-5 py-2 text-xs font-semibold text-white disabled:opacity-40"
                       >
                         <span>Continue</span>
                         <ChevronRight className="h-3.5 w-3.5" />
@@ -1061,7 +1066,7 @@ export function GuesthouseMarketplace({
                         type="button"
                         disabled={submittingBooking || !acceptPolicies}
                         onClick={handleSubmitReservation}
-                        className="rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         {submittingBooking
                           ? 'Submitting...'
@@ -1086,33 +1091,33 @@ export function GuesthouseMarketplace({
   return (
     <div className="space-y-8">
       {/* Hero Banner & Reservation Search Bar */}
-      <div className="overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#E2E4DF] bg-white">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           <div className="p-6 lg:col-span-7 lg:p-8">
-            <p className="font-mono text-xs uppercase tracking-widest text-[#B68D40]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#F28C28]">
               RENTCAM Hospitality · Cameroon
             </p>
             <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#141A17] sm:text-3xl">
               {t.hospitality.sectionTitle}
             </h2>
-            <p className="mt-2 max-w-xl text-sm text-[#4F5B54]">
+            <p className="mt-2 max-w-xl text-sm text-[#4B5750]">
               {t.hospitality.sectionSubtitle}
             </p>
 
             {/* Reservation Search Bar */}
-            <div className="mt-6 space-y-3 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+            <div className="mt-6 space-y-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="text-xs font-medium text-[#4F5B54] sm:col-span-1">
+                <label className="text-xs font-medium text-[#4B5750] sm:col-span-1">
                   Destination
                   <input
                     type="text"
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
                     placeholder="Kribi, Limbe, Bastos..."
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs text-[#141A17]"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs text-[#141A17]"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.checkIn}
                   <input
                     type="date"
@@ -1125,10 +1130,10 @@ export function GuesthouseMarketplace({
                         setCheckOutDate(addDaysToDateOnly(e.target.value, 1));
                       }
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.checkOut}
                   <input
                     type="date"
@@ -1138,13 +1143,13 @@ export function GuesthouseMarketplace({
                       setUseDateFilter(true);
                       setCheckOutDate(e.target.value);
                     }}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.adults}
                   <input
                     type="number"
@@ -1152,10 +1157,10 @@ export function GuesthouseMarketplace({
                     max={20}
                     value={adults}
                     onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.children}
                   <input
                     type="number"
@@ -1163,10 +1168,10 @@ export function GuesthouseMarketplace({
                     max={15}
                     value={children}
                     onChange={(e) => setChildren(Math.max(0, Number(e.target.value) || 0))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#4F5B54]">
+                <label className="text-xs font-medium text-[#4B5750]">
                   {t.hospitality.rooms}
                   <input
                     type="number"
@@ -1174,7 +1179,7 @@ export function GuesthouseMarketplace({
                     max={10}
                     value={roomsRequested}
                     onChange={(e) => setRoomsRequested(Math.max(1, Number(e.target.value) || 1))}
-                    className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-2 font-mono text-xs"
                   />
                 </label>
                 <label className="flex items-end pb-2 text-xs font-medium text-[#141A17]">
@@ -1183,7 +1188,7 @@ export function GuesthouseMarketplace({
                       type="checkbox"
                       checked={useDateFilter}
                       onChange={(e) => setUseDateFilter(e.target.checked)}
-                      className="h-4 w-4 accent-[#0F3D2E]"
+                      className="h-4 w-4 accent-[#14532D]"
                     />
                     Filter by dates
                   </span>
@@ -1192,7 +1197,7 @@ export function GuesthouseMarketplace({
                   <button
                     type="button"
                     onClick={loadGuesthouses}
-                    className="min-h-[38px] w-full rounded-lg bg-[#0F3D2E] px-3 text-xs font-semibold text-white hover:bg-[#195843]"
+                    className="min-h-[38px] w-full rounded-lg bg-[#14532D] px-3 text-xs font-semibold text-white hover:bg-[#0F4224]"
                   >
                     {t.hospitality.searchAvailability}
                   </button>
@@ -1232,8 +1237,8 @@ export function GuesthouseMarketplace({
                 onClick={() => setGuesthouseType(item.id)}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                    : 'border-[#E2DFD7] bg-white text-[#4F5B54] hover:text-[#141A17]'
+                    ? 'border-[#14532D] bg-[#14532D] text-white'
+                    : 'border-[#E2E4DF] bg-white text-[#4B5750] hover:text-[#141A17]'
                 }`}
               >
                 {language === 'fr' ? item.fr : item.en}
@@ -1246,7 +1251,7 @@ export function GuesthouseMarketplace({
           <select
             value={citySlug}
             onChange={(e) => setCitySlug(e.target.value)}
-            className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs text-[#141A17]"
+            className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs text-[#141A17]"
           >
             <option value="">All Cameroon Cities</option>
             {CAMEROON_CITIES.map((c) => (
@@ -1258,7 +1263,7 @@ export function GuesthouseMarketplace({
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as typeof sort)}
-            className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs text-[#141A17]"
+            className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs text-[#141A17]"
           >
             <option value="newest">{t.marketplace.sortNewest}</option>
             <option value="price_asc">{t.marketplace.sortLowest}</option>
@@ -1280,7 +1285,7 @@ export function GuesthouseMarketplace({
               type="button"
               onClick={() => setCitySlug(active ? '' : slug)}
               className={`group relative aspect-[16/10] overflow-hidden rounded-xl border text-left ${
-                active ? 'border-[#0F3D2E] ring-2 ring-[#0F3D2E]' : 'border-[#E2DFD7]'
+                active ? 'border-[#14532D] ring-2 ring-[#14532D]' : 'border-[#E2E4DF]'
               }`}
             >
               <img
@@ -1307,23 +1312,19 @@ export function GuesthouseMarketplace({
 
       {/* Results Grid */}
       {loading || detailLoading ? (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-8 text-center text-sm text-[#4F5B54]">
-          Loading approved guesthouses & live room availability...
-        </div>
+        <RentcamSkeletonGrid count={6} columnsClassName="grid-cols-1 md:grid-cols-2 lg:grid-cols-3" />
       ) : guesthouses.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center">
-          <Hotel className="mx-auto h-10 w-10 text-[#78837C]" />
-          <h3 className="mt-3 font-display text-lg font-bold text-[#141A17]">
-            {useDateFilter
+        <RentcamEmptyState
+          icon={<Hotel className="h-6 w-6" />}
+          title={
+            useDateFilter
               ? t.hospitality.noRoomsForDates
               : language === 'fr'
                 ? 'Aucune maison d’hotes approuvee pour ces criteres'
-                : 'No approved guesthouses match these filters yet'}
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#4F5B54]">
-            Only administrator-approved guesthouse listings with active, available room inventory appear here for booking.
-          </p>
-        </div>
+                : 'No approved guesthouses match these filters yet'
+          }
+          description="Only administrator-approved guesthouse listings with active, available room inventory appear here for booking."
+        />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {guesthouses.map((gh) => (
@@ -1331,7 +1332,7 @@ export function GuesthouseMarketplace({
               key={gh.id}
               type="button"
               onClick={() => openGuesthouseDetail(gh.id)}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white text-left transition-colors hover:border-[#0F3D2E]"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2E4DF] bg-white text-left transition-colors hover:border-[#14532D]"
             >
               <div className="aspect-[16/10] w-full overflow-hidden">
                 <PropertyPhoto
@@ -1345,14 +1346,14 @@ export function GuesthouseMarketplace({
               </div>
               <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4F5B54]">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5750]">
                     <span className="truncate">
                       {gh.neighbourhood ? `${gh.neighbourhood}, ` : ''}
                       {gh.cityName}
                     </span>
                     {gh.reviewSummary && (
                       <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-[#141A17]">
-                        <Star className="h-3 w-3 fill-[#B68D40] text-[#B68D40]" />
+                        <Star className="h-3 w-3 fill-[#F28C28] text-[#F28C28]" />
                         {gh.reviewSummary.averageRating}
                       </span>
                     )}
@@ -1360,18 +1361,18 @@ export function GuesthouseMarketplace({
                   <h3 className="mt-1 line-clamp-1 font-display text-base font-bold text-[#141A17]">
                     {gh.name}
                   </h3>
-                  <p className="mt-1 text-xs text-[#4F5B54]">
+                  <p className="mt-1 text-xs text-[#4B5750]">
                     {gh.roomTypesCount} room {gh.roomTypesCount === 1 ? 'category' : 'categories'} · Up to {gh.maxRoomGuests} guests
                     {gh.details?.breakfastIncluded ? ' · Breakfast' : ''}
                   </p>
                 </div>
 
-                <div className="flex items-end justify-between border-t border-[#E2DFD7] pt-3">
+                <div className="flex items-end justify-between border-t border-[#E2E4DF] pt-3">
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-[#78837C]">
                       {t.hospitality.nightlyFrom}
                     </p>
-                    <p className="font-mono text-base font-bold tabular-nums text-[#0F3D2E]">
+                    <p className="font-mono text-base font-bold tabular-nums text-[#14532D]">
                       {gh.startingNightlyRateMinorUnits !== null
                         ? formatMinorUnitsMoney(
                             gh.startingNightlyRateMinorUnits,
@@ -1381,7 +1382,7 @@ export function GuesthouseMarketplace({
                         : 'On request'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] group-hover:underline">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#14532D] group-hover:underline">
                     <span>{useDateFilter ? 'Book' : 'View Rooms'}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </span>

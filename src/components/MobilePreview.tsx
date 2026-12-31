@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
+import { RentcamBrand, RovanSignature } from './brand/RentcamBrand';
 import {
   Bookmark,
   CheckCircle2,
@@ -471,16 +472,16 @@ export function MobilePreview({
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       {/* Screen Navigator & Architecture Notes */}
       <div className="space-y-6 lg:col-span-5">
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-6">
+        <div className="rounded-xl border border-[#E2E4DF] bg-white p-6">
           <h2 className="font-display text-xl font-bold text-[#141A17]">
             Expo Mobile Screens & Navigation
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#4F5B54]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#4B5750]">
             Preview the 10 Phase 1 mobile screens implemented in <code className="font-mono text-xs">/mobile/app/</code>. Protected screens enforce real Supabase authentication.
           </p>
 
           {!supabaseState.checking && !supabaseState.configured && (
-            <div className="mt-4 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs text-[#4F5B54]">
+            <div className="mt-4 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-3.5 text-xs text-[#4B5750]">
               Supabase client variables are unset. You can inspect public screens (Splash, Onboarding, Auth UI) now; connect{' '}
               <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
               <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> for live signup and protected tab sessions.
@@ -498,8 +499,8 @@ export function MobilePreview({
                   onClick={() => navigateProtected(item.id)}
                   className={`flex items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-[#0F3D2E] text-white'
-                      : 'bg-[#F7F6F2] text-[#4F5B54] hover:bg-[#EFECE6] hover:text-[#141A17]'
+                      ? 'bg-[#14532D] text-white'
+                      : 'bg-[#F7F7F5] text-[#4B5750] hover:bg-[#EFEFEA] hover:text-[#141A17]'
                   }`}
                 >
                   <span>{item.label}</span>
@@ -517,13 +518,13 @@ export function MobilePreview({
 
       {/* Interactive Mobile Viewport */}
       <div className="flex justify-center lg:col-span-7">
-        <div className="flex h-[740px] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl border border-[#D4CFC3] bg-[#F7F6F2] shadow-sm">
+        <div className="flex h-[740px] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl border border-[#D4CFC3] bg-[#F7F7F5] shadow-sm">
           {/* Mobile Top Header */}
-          <div className="flex h-13 shrink-0 items-center justify-between border-b border-[#E2DFD7] bg-white px-5">
-            <span className="font-display text-sm font-bold tracking-wide text-[#0F3D2E]">
+          <div className="flex h-13 shrink-0 items-center justify-between border-b border-[#E2E4DF] bg-white px-5">
+            <span className="font-display text-sm font-bold tracking-wide text-[#14532D]">
               {t.brand.name}
             </span>
-            <span className="font-mono text-[11px] text-[#4F5B54]">
+            <span className="font-mono text-[11px] text-[#4B5750]">
               CM · XAF · {language.toUpperCase()}
             </span>
           </div>
@@ -540,31 +541,27 @@ export function MobilePreview({
                 className="h-full"
               >
                 {screen === 'splash' && (
-                  <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#0F3D2E] p-6 text-center text-white">
-                    <img
-                      src={resolveAssetUrl('brand_emblem', BRAND_EMBLEM)}
-                      alt="RENTCAM emblem"
-                      referrerPolicy="no-referrer"
-                      className="h-20 w-20 rounded-2xl border border-[#B68D40]/40 object-cover"
-                    />
-                    <h3 className="mt-5 font-display text-3xl font-bold tracking-wider">RENTCAM</h3>
-                    <p className="mt-1 text-sm text-[#DCE7E2]">{t.brand.tagline}</p>
-                    <p className="mt-3 font-mono text-xs text-[#B68D40]">{t.brand.marketLabel}</p>
-                    <button
-                      type="button"
-                      onClick={() => setScreen('onboarding')}
-                      className="mt-8 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-[#0F3D2E]"
-                    >
-                      Enter Onboarding
-                    </button>
+                  <div className="flex h-full flex-col items-center justify-between rounded-2xl bg-white p-6 text-center border border-[#E2E4DF]">
+                    <div className="h-3" />
+                    <div className="flex flex-col items-center">
+                      <RentcamBrand variant="stacked" size="md" tagline={t.brand.tagline} />
+                      <button
+                        type="button"
+                        onClick={() => setScreen('onboarding')}
+                        className="mt-7 rounded-xl bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] rentcam-press"
+                      >
+                        Enter Onboarding
+                      </button>
+                    </div>
+                    <RovanSignature tone="light" size="xs" />
                   </div>
                 )}
 
                 {screen === 'onboarding' && (
                   <div className="flex h-full flex-col justify-between">
                     <div>
-                      <div className="overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white">
-                        <div className="relative h-52 w-full bg-[#0F3D2E]">
+                      <div className="overflow-hidden rounded-2xl border border-[#E2E4DF] bg-white">
+                        <div className="relative h-52 w-full bg-[#14532D]">
                           <img
                             src={resolveAssetUrl(onboardingKeys[slideIdx] || 'onboarding_villa', ONBOARDING_IMAGES[slideIdx])}
                             alt={t.onboarding.slides[slideIdx].title}
@@ -580,7 +577,7 @@ export function MobilePreview({
                           <h3 className="font-display text-xl font-bold leading-snug text-[#141A17]">
                             {t.onboarding.slides[slideIdx].title}
                           </h3>
-                          <p className="mt-2 text-sm leading-relaxed text-[#4F5B54]">
+                          <p className="mt-2 text-sm leading-relaxed text-[#4B5750]">
                             {t.onboarding.slides[slideIdx].subtitle}
                           </p>
                         </div>
@@ -594,7 +591,7 @@ export function MobilePreview({
                             onClick={() => setSlideIdx(idx)}
                             aria-label={`Slide ${idx + 1}`}
                             className={`h-1.5 rounded-full transition-all ${
-                              idx === slideIdx ? 'w-8 bg-[#0F3D2E]' : 'w-4 bg-[#D4CFC3]'
+                              idx === slideIdx ? 'w-8 bg-[#14532D]' : 'w-4 bg-[#D4CFC3]'
                             }`}
                           />
                         ))}
@@ -606,7 +603,7 @@ export function MobilePreview({
                         <button
                           type="button"
                           onClick={() => setSlideIdx(slideIdx + 1)}
-                          className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                          className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                         >
                           {t.onboarding.next}
                         </button>
@@ -614,7 +611,7 @@ export function MobilePreview({
                         <button
                           type="button"
                           onClick={() => setScreen('register')}
-                          className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                          className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                         >
                           {t.onboarding.getStarted}
                         </button>
@@ -622,7 +619,7 @@ export function MobilePreview({
                       <button
                         type="button"
                         onClick={() => setScreen('login')}
-                        className="min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white text-sm font-semibold text-[#141A17]"
+                        className="min-h-[46px] w-full rounded-xl border border-[#E2E4DF] bg-white text-sm font-semibold text-[#141A17]"
                       >
                         {t.onboarding.alreadyHaveAccount}
                       </button>
@@ -636,10 +633,10 @@ export function MobilePreview({
                       <h3 className="font-display text-2xl font-bold text-[#141A17]">
                         {t.auth.loginTitle}
                       </h3>
-                      <p className="mt-1 text-xs text-[#4F5B54]">{t.auth.loginSubtitle}</p>
+                      <p className="mt-1 text-xs text-[#4B5750]">{t.auth.loginSubtitle}</p>
                     </div>
 
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.emailLabel}
                       <input
                         type="email"
@@ -651,7 +648,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setLoginTouched((prev) => ({ ...prev, email: true }))}
-                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm text-[#141A17]"
+                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm text-[#141A17]"
                       />
                       {signInValidation.errors.email &&
                         (loginTouched.email || loginEmail.trim().length > 0) && (
@@ -660,7 +657,7 @@ export function MobilePreview({
                           </span>
                         )}
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.passwordLabel}
                       <input
                         type="password"
@@ -672,7 +669,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setLoginTouched((prev) => ({ ...prev, password: true }))}
-                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm text-[#141A17]"
+                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm text-[#141A17]"
                       />
                       {signInValidation.errors.password && loginTouched.password && (
                         <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
@@ -686,7 +683,7 @@ export function MobilePreview({
                     <button
                       type="submit"
                       disabled={busy || !signInValidation.isValid}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busy ? '...' : t.auth.signInCta}
                     </button>
@@ -699,7 +696,7 @@ export function MobilePreview({
                           setForgotEmail(loginEmail.trim());
                           setScreen('forgot-password');
                         }}
-                        className="font-medium text-[#0F3D2E]"
+                        className="font-medium text-[#14532D]"
                       >
                         {t.auth.forgotLink}
                       </button>
@@ -709,12 +706,12 @@ export function MobilePreview({
                           setErrorMsg(null);
                           setScreen('register');
                         }}
-                        className="font-medium text-[#4F5B54]"
+                        className="font-medium text-[#4B5750]"
                       >
                         {t.auth.registerCta}
                       </button>
                     </div>
-                    <p className="border-t border-[#E2DFD7] pt-3 text-[11px] text-[#78837C]">
+                    <p className="border-t border-[#E2E4DF] pt-3 text-[11px] text-[#78837C]">
                       {t.auth.phoneAuthNote}
                     </p>
                   </form>
@@ -726,10 +723,10 @@ export function MobilePreview({
                       <h3 className="font-display text-2xl font-bold text-[#141A17]">
                         {t.auth.registerTitle}
                       </h3>
-                      <p className="mt-1 text-xs text-[#4F5B54]">{t.auth.registerSubtitle}</p>
+                      <p className="mt-1 text-xs text-[#4B5750]">{t.auth.registerSubtitle}</p>
                     </div>
 
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.fullNameLabel}
                       <input
                         type="text"
@@ -741,7 +738,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setRegisterTouched((prev) => ({ ...prev, fullName: true }))}
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                       />
                       {registerValidation.errors.fullName &&
                         (registerTouched.fullName || registerFullName.trim().length > 0) && (
@@ -750,7 +747,7 @@ export function MobilePreview({
                           </span>
                         )}
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.emailLabel}
                       <input
                         type="email"
@@ -762,7 +759,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setRegisterTouched((prev) => ({ ...prev, email: true }))}
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                       />
                       {registerValidation.errors.email &&
                         (registerTouched.email || registerEmail.trim().length > 0) && (
@@ -771,7 +768,7 @@ export function MobilePreview({
                           </span>
                         )}
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.passwordLabel}
                       <input
                         type="password"
@@ -783,7 +780,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setRegisterTouched((prev) => ({ ...prev, password: true }))}
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                       />
                       {registerValidation.errors.password &&
                         (registerTouched.password || registerPassword.length > 0) && (
@@ -792,7 +789,7 @@ export function MobilePreview({
                           </span>
                         )}
                     </label>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.confirmPasswordLabel}
                       <input
                         type="password"
@@ -806,7 +803,7 @@ export function MobilePreview({
                         onBlur={() =>
                           setRegisterTouched((prev) => ({ ...prev, confirmPassword: true }))
                         }
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                       />
                       {registerValidation.errors.confirmPassword &&
                         (registerTouched.confirmPassword || registerConfirmPassword.length > 0) && (
@@ -816,14 +813,14 @@ export function MobilePreview({
                         )}
                     </label>
 
-                    <div className="rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-[11px] text-[#4F5B54]">
+                    <div className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-[11px] text-[#4B5750]">
                       <span className="font-medium text-[#141A17]">
                         {language === 'fr' ? 'Mot de passe :' : 'Password rules:'}{' '}
                       </span>
                       <span
                         className={
                           registerValidation.passwordChecks.minLength
-                            ? 'text-[#0F3D2E]'
+                            ? 'text-[#14532D]'
                             : 'text-[#78837C]'
                         }
                       >
@@ -833,7 +830,7 @@ export function MobilePreview({
                       <span
                         className={
                           registerValidation.passwordChecks.hasUppercase
-                            ? 'text-[#0F3D2E]'
+                            ? 'text-[#14532D]'
                             : 'text-[#78837C]'
                         }
                       >
@@ -843,7 +840,7 @@ export function MobilePreview({
                       <span
                         className={
                           registerValidation.passwordChecks.hasNumber
-                            ? 'text-[#0F3D2E]'
+                            ? 'text-[#14532D]'
                             : 'text-[#78837C]'
                         }
                       >
@@ -856,7 +853,7 @@ export function MobilePreview({
                     <button
                       type="submit"
                       disabled={busy || !registerValidation.isValid}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busy ? '...' : t.auth.registerCta}
                     </button>
@@ -868,14 +865,14 @@ export function MobilePreview({
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.verifyTitle}
                     </h3>
-                    <p className="text-sm text-[#4F5B54]">{t.auth.verifySubtitle}</p>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 font-mono text-xs text-[#0F3D2E]">
+                    <p className="text-sm text-[#4B5750]">{t.auth.verifySubtitle}</p>
+                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 font-mono text-xs text-[#14532D]">
                       {registerEmail || loginEmail || 'user@domain.cm'}
                     </div>
                     <button
                       type="button"
                       onClick={() => setScreen('login')}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                     >
                       {t.auth.signInCta}
                     </button>
@@ -887,8 +884,8 @@ export function MobilePreview({
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.forgotTitle}
                     </h3>
-                    <p className="text-xs text-[#4F5B54]">{t.auth.forgotSubtitle}</p>
-                    <label className="block text-xs font-medium text-[#4F5B54]">
+                    <p className="text-xs text-[#4B5750]">{t.auth.forgotSubtitle}</p>
+                    <label className="block text-xs font-medium text-[#4B5750]">
                       {t.auth.emailLabel}
                       <input
                         type="email"
@@ -900,7 +897,7 @@ export function MobilePreview({
                           setErrorMsg(null);
                         }}
                         onBlur={() => setForgotTouched(true)}
-                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                        className="mt-1 min-h-[46px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                       />
                       {forgotValidation.error && (forgotTouched || forgotEmail.trim().length > 0) && (
                         <span className="mt-1 block text-[11px] font-medium text-[#B91C1C]">
@@ -913,7 +910,7 @@ export function MobilePreview({
                     <button
                       type="submit"
                       disabled={busy || !forgotValidation.isValid}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busy ? '...' : t.auth.sendResetCta}
                     </button>
@@ -925,21 +922,21 @@ export function MobilePreview({
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.resetTitle}
                     </h3>
-                    <p className="text-xs text-[#4F5B54]">{t.auth.resetSubtitle}</p>
+                    <p className="text-xs text-[#4B5750]">{t.auth.resetSubtitle}</p>
                     <input
                       type="password"
                       required
                       placeholder="New password"
                       value={resetPassword}
                       onChange={(e) => setResetPassword(e.target.value)}
-                      className="min-h-[46px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                      className="min-h-[46px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                     />
                     {errorMsg && <p className="text-xs text-[#B91C1C]">{errorMsg}</p>}
                     {feedback && <p className="text-xs text-[#15803D]">{feedback}</p>}
                     <button
                       type="submit"
                       disabled={busy || resetPassword.length < 8}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busy ? '...' : t.auth.updatePasswordCta}
                     </button>
@@ -951,7 +948,7 @@ export function MobilePreview({
                     <h3 className="font-display text-xl font-bold text-[#141A17]">
                       {t.profileSetup.accountTypeTitle}
                     </h3>
-                    <p className="text-xs text-[#4F5B54]">{t.profileSetup.accountTypeSubtitle}</p>
+                    <p className="text-xs text-[#4B5750]">{t.profileSetup.accountTypeSubtitle}</p>
                     <div className="space-y-2">
                       {SELF_SERVICE_CATEGORIES.map((code) => {
                         const meta = ACCOUNT_CATEGORY_METADATA[code];
@@ -963,14 +960,14 @@ export function MobilePreview({
                             onClick={() => handleAdoptCategory(code)}
                             className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
                               active
-                                ? 'border-[#0F3D2E] bg-[#0F3D2E]/5'
-                                : 'border-[#E2DFD7] bg-white'
+                                ? 'border-[#14532D] bg-[#14532D]/5'
+                                : 'border-[#E2E4DF] bg-white'
                             }`}
                           >
                             <p className="text-sm font-semibold text-[#141A17]">
                               {language === 'fr' ? meta.titleFr : meta.titleEn}
                             </p>
-                            <p className="mt-0.5 text-xs text-[#4F5B54]">
+                            <p className="mt-0.5 text-xs text-[#4B5750]">
                               {language === 'fr' ? meta.descriptionFr : meta.descriptionEn}
                             </p>
                           </button>
@@ -981,7 +978,7 @@ export function MobilePreview({
                     <button
                       type="button"
                       onClick={() => setScreen('profile-setup')}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                     >
                       {t.onboarding.next}
                     </button>
@@ -999,7 +996,7 @@ export function MobilePreview({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder={t.auth.fullNameLabel}
-                      className="min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm"
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 text-sm"
                     />
                     <input
                       type="text"
@@ -1007,7 +1004,7 @@ export function MobilePreview({
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                       placeholder="+237 677 12 34 56"
-                      className="min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3.5 font-mono text-sm"
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 font-mono text-sm"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <select
@@ -1017,7 +1014,7 @@ export function MobilePreview({
                           const first = CAMEROON_CITIES.find((c) => c.regionCode === e.target.value);
                           if (first) setCitySlug(first.slug);
                         }}
-                        className="min-h-[44px] rounded-xl border border-[#E2DFD7] bg-white px-3 text-xs"
+                        className="min-h-[44px] rounded-xl border border-[#E2E4DF] bg-white px-3 text-xs"
                       >
                         {CAMEROON_REGIONS.map((r) => (
                           <option key={r.code} value={r.code}>
@@ -1028,7 +1025,7 @@ export function MobilePreview({
                       <select
                         value={citySlug}
                         onChange={(e) => setCitySlug(e.target.value)}
-                        className="min-h-[44px] rounded-xl border border-[#E2DFD7] bg-white px-3 text-xs"
+                        className="min-h-[44px] rounded-xl border border-[#E2E4DF] bg-white px-3 text-xs"
                       >
                         {citiesInRegion.map((c) => (
                           <option key={c.slug} value={c.slug}>
@@ -1041,7 +1038,7 @@ export function MobilePreview({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="min-h-[46px] w-full rounded-xl bg-[#0F3D2E] text-sm font-semibold text-white"
+                      className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                     >
                       {t.profileSetup.saveProfile}
                     </button>
@@ -1052,8 +1049,8 @@ export function MobilePreview({
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="flex items-center gap-1 text-[11px] text-[#4F5B54]">
-                          <MapPin className="h-3 w-3 text-[#0F3D2E]" />
+                        <p className="flex items-center gap-1 text-[11px] text-[#4B5750]">
+                          <MapPin className="h-3 w-3 text-[#14532D]" />
                           <span>{profile?.citySlug ?? 'Yaounde'} · XAF</span>
                         </p>
                         <h3 className="font-display text-xl font-bold text-[#141A17]">
@@ -1064,8 +1061,8 @@ export function MobilePreview({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3 py-2">
-                      <Search className="h-4 w-4 text-[#4F5B54]" />
+                    <div className="flex items-center gap-2 rounded-xl border border-[#E2E4DF] bg-white px-3 py-2">
+                      <Search className="h-4 w-4 text-[#4B5750]" />
                       <input
                         type="text"
                         value={previewSearch}
@@ -1078,7 +1075,7 @@ export function MobilePreview({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl border border-[#0F3D2E]/20 bg-[#0F3D2E] px-3.5 py-2.5 text-white">
+                    <div className="flex items-center justify-between rounded-xl border border-[#14532D]/20 bg-[#14532D] px-3.5 py-2.5 text-white">
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-[#E5D3A8]">
                           RENTCAM · Phase 4
@@ -1088,7 +1085,7 @@ export function MobilePreview({
                       <button
                         type="button"
                         onClick={() => navigateProtected('profile')}
-                        className="rounded-lg bg-[#B68D40] px-2.5 py-1.5 text-[11px] font-bold text-[#141A17]"
+                        className="rounded-lg bg-[#F28C28] px-2.5 py-1.5 text-[11px] font-bold text-[#141A17]"
                       >
                         Wizard & Stays
                       </button>
@@ -1105,7 +1102,7 @@ export function MobilePreview({
                               setPreviewCard(card.id);
                               setScreen('explore');
                             }}
-                            className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#0F3D2E] text-left"
+                            className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#14532D] text-left"
                           >
                             <img
                               src={resolveHomeCardUrl(card.id, media.src)}
@@ -1129,7 +1126,7 @@ export function MobilePreview({
                     </div>
 
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold text-[#4F5B54]">
+                      <p className="text-xs font-semibold text-[#4B5750]">
                         {t.marketplace.popularLocationsTitle}
                       </p>
                       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -1143,7 +1140,7 @@ export function MobilePreview({
                                 setPreviewSearch(loc.cityNameEn);
                                 setScreen('explore');
                               }}
-                              className="group relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#0F3D2E] text-left"
+                              className="group relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border border-[#E2E4DF] bg-[#14532D] text-left"
                             >
                               {dest && (
                                 <img
@@ -1167,11 +1164,11 @@ export function MobilePreview({
                     </div>
 
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold text-[#4F5B54]">
+                      <p className="text-xs font-semibold text-[#4B5750]">
                         {t.marketplace.featuredTitle}
                       </p>
                       {previewProperties.length === 0 ? (
-                        <div className="rounded-xl border border-[#E2DFD7] bg-white p-3.5 text-[11px] text-[#4F5B54]">
+                        <div className="rounded-xl border border-[#E2E4DF] bg-white p-3.5 text-[11px] text-[#4B5750]">
                           {t.marketplace.noListingsBody}
                         </div>
                       ) : (
@@ -1183,7 +1180,7 @@ export function MobilePreview({
                           return (
                             <div
                               key={prop.id}
-                              className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-white text-xs"
+                              className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-white text-xs"
                             >
                               <div className="aspect-[16/10] w-full overflow-hidden">
                                 <PropertyPhoto
@@ -1196,11 +1193,11 @@ export function MobilePreview({
                                 />
                               </div>
                               <div className="p-3">
-                                <p className="font-mono font-bold text-[#0F3D2E]">
+                                <p className="font-mono font-bold text-[#14532D]">
                                   {formatMinorUnitsMoney(prop.priceMinorUnits, prop.currency, language)}
                                 </p>
                                 <p className="mt-0.5 font-semibold text-[#141A17]">{prop.title}</p>
-                                <p className="text-[11px] text-[#4F5B54]">
+                                <p className="text-[11px] text-[#4B5750]">
                                   {prop.neighbourhood ? `${prop.neighbourhood}, ` : ''}
                                   {prop.cityName}
                                 </p>
@@ -1221,7 +1218,7 @@ export function MobilePreview({
                         <button
                           type="button"
                           onClick={() => setPreviewCard(undefined)}
-                          className="text-[11px] font-semibold text-[#0F3D2E]"
+                          className="text-[11px] font-semibold text-[#14532D]"
                         >
                           {t.marketplace.resetFilters}
                         </button>
@@ -1232,14 +1229,14 @@ export function MobilePreview({
                       value={previewSearch}
                       onChange={(e) => setPreviewSearch(e.target.value)}
                       placeholder={t.marketplace.searchPlaceholder}
-                      className="min-h-[40px] w-full rounded-xl border border-[#E2DFD7] bg-white px-3 text-xs"
+                      className="min-h-[40px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3 text-xs"
                     />
                     {previewLoading ? (
-                      <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 text-xs text-[#4F5B54]">
+                      <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 text-xs text-[#4B5750]">
                         Searching approved Cameroon listings...
                       </div>
                     ) : previewProperties.length === 0 ? (
-                      <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 text-xs text-[#4F5B54]">
+                      <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 text-xs text-[#4B5750]">
                         <p className="font-semibold text-[#141A17]">{t.marketplace.noListingsTitle}</p>
                         <p className="mt-1">{t.marketplace.noListingsBody}</p>
                       </div>
@@ -1253,7 +1250,7 @@ export function MobilePreview({
                           return (
                             <div
                               key={prop.id}
-                              className="overflow-hidden rounded-xl border border-[#E2DFD7] bg-white text-xs"
+                              className="overflow-hidden rounded-xl border border-[#E2E4DF] bg-white text-xs"
                             >
                               <div className="aspect-[16/10] w-full overflow-hidden">
                                 <PropertyPhoto
@@ -1266,11 +1263,11 @@ export function MobilePreview({
                                 />
                               </div>
                               <div className="p-3">
-                                <p className="font-mono font-bold text-[#0F3D2E]">
+                                <p className="font-mono font-bold text-[#14532D]">
                                   {formatMinorUnitsMoney(prop.priceMinorUnits, prop.currency, language)}
                                 </p>
                                 <p className="mt-0.5 font-semibold text-[#141A17]">{prop.title}</p>
-                                <p className="text-[11px] text-[#4F5B54]">
+                                <p className="text-[11px] text-[#4B5750]">
                                   {prop.cityName} · {prop.categorySlug}
                                 </p>
                               </div>
@@ -1285,7 +1282,7 @@ export function MobilePreview({
                 {screen === 'saved' && (
                   <div className="space-y-3">
                     <h3 className="font-display text-xl font-bold text-[#141A17]">{t.nav.saved}</h3>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 text-xs text-[#4F5B54]">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 text-xs text-[#4B5750]">
                       <p className="font-semibold text-[#141A17]">{t.marketplace.savedEmptyTitle}</p>
                       <p className="mt-1">{t.marketplace.savedEmptyBody}</p>
                     </div>
@@ -1295,7 +1292,7 @@ export function MobilePreview({
                 {screen === 'messages' && (
                   <div className="space-y-3">
                     <h3 className="font-display text-xl font-bold text-[#141A17]">{t.nav.messages}</h3>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 text-xs text-[#4F5B54]">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 text-xs text-[#4B5750]">
                       <p className="font-semibold text-[#141A17]">Property Enquiries</p>
                       <p className="mt-1">
                         Enquiries sent from property detail pages appear here for signed-in seekers and advertisers.
@@ -1307,12 +1304,12 @@ export function MobilePreview({
                 {screen === 'profile' && (
                   <div className="space-y-4">
                     <h3 className="font-display text-xl font-bold text-[#141A17]">{t.nav.profile}</h3>
-                    <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 text-xs">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 text-xs">
                       <p className="text-sm font-semibold text-[#141A17]">
                         {profile?.fullName || 'RENTCAM Member'}
                       </p>
-                      <p className="mt-0.5 font-mono text-[#4F5B54]">{session?.user.email}</p>
-                      <p className="mt-2 flex items-center gap-1.5 text-[#0F3D2E]">
+                      <p className="mt-0.5 font-mono text-[#4B5750]">{session?.user.email}</p>
+                      <p className="mt-2 flex items-center gap-1.5 text-[#14532D]">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Roles: {roles.join(', ') || 'regular_user'}</span>
                       </p>
@@ -1324,8 +1321,8 @@ export function MobilePreview({
                         onClick={() => onLanguageChange('en')}
                         className={`flex-1 rounded-lg border py-2 text-xs font-semibold ${
                           language === 'en'
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#E2DFD7] bg-white text-[#141A17]'
+                            ? 'border-[#14532D] bg-[#14532D] text-white'
+                            : 'border-[#E2E4DF] bg-white text-[#141A17]'
                         }`}
                       >
                         English
@@ -1335,17 +1332,17 @@ export function MobilePreview({
                         onClick={() => onLanguageChange('fr')}
                         className={`flex-1 rounded-lg border py-2 text-xs font-semibold ${
                           language === 'fr'
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#E2DFD7] bg-white text-[#141A17]'
+                            ? 'border-[#14532D] bg-[#14532D] text-white'
+                            : 'border-[#E2E4DF] bg-white text-[#141A17]'
                         }`}
                       >
                         Francais
                       </button>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DFD7] bg-white p-3.5 text-xs">
+                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-3.5 text-xs">
                       <p className="font-semibold text-[#141A17]">{t.owner.dashboardTitle}</p>
-                      <p className="mt-0.5 text-[11px] text-[#4F5B54]">
+                      <p className="mt-0.5 text-[11px] text-[#4B5750]">
                         {t.owner.dashboardSubtitle}
                       </p>
                     </div>
@@ -1353,7 +1350,7 @@ export function MobilePreview({
                     <button
                       type="button"
                       onClick={() => setScreen('account-type')}
-                      className="min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-white text-xs font-semibold text-[#141A17]"
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white text-xs font-semibold text-[#141A17]"
                     >
                       Upgrade Account Category
                     </button>
@@ -1364,7 +1361,7 @@ export function MobilePreview({
                         await onSessionRefresh();
                         setScreen('onboarding');
                       }}
-                      className="min-h-[44px] w-full rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-xs font-semibold text-[#B91C1C]"
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] text-xs font-semibold text-[#B91C1C]"
                     >
                       {t.auth.logout}
                     </button>
@@ -1378,7 +1375,7 @@ export function MobilePreview({
           {isTabScreen && (
             <nav
               aria-label="Mobile bottom navigation"
-              className="grid h-16 shrink-0 grid-cols-5 border-t border-[#E2DFD7] bg-white"
+              className="grid h-16 shrink-0 grid-cols-5 border-t border-[#E2E4DF] bg-white"
             >
               {(
                 [
@@ -1397,7 +1394,7 @@ export function MobilePreview({
                     type="button"
                     onClick={() => navigateProtected(tab.id)}
                     className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                      active ? 'text-[#0F3D2E]' : 'text-[#78837C]'
+                      active ? 'text-[#14532D]' : 'text-[#78837C]'
                     }`}
                   >
                     <Icon className="h-4.5 w-4.5" />

@@ -8,7 +8,9 @@ import { HOME_MARKETPLACE_CARDS } from '../constants/marketplace';
 import {
   calculateHaversineDistanceKm,
   isValidCoordinatePair,
+  isVerifiedListingOrAdvertiser,
   isWithinBoundingBox,
+  normalizeGeoText,
 } from '../geo/geospatial';
 
 export const propertySearchQuerySchema = z.object({
@@ -29,6 +31,8 @@ export const propertySearchQuerySchema = z.object({
   propertyType: z.string().trim().max(60).optional(),
   listingType: z.enum(['rent', 'short_stay', 'buy']).optional(),
   regionCode: z.string().trim().max(10).optional(),
+  division: z.string().trim().max(100).optional(),
+  subdivision: z.string().trim().max(100).optional(),
   citySlug: z.string().trim().max(80).optional(),
   neighbourhood: z.string().trim().max(100).optional(),
   minPrice: z.coerce.number().int().min(0).optional(),
@@ -47,6 +51,7 @@ export const propertySearchQuerySchema = z.object({
     .optional(),
   readyForOccupation: z.coerce.boolean().optional(),
   titleDeedOnly: z.coerce.boolean().optional(),
+  verifiedOnly: z.coerce.boolean().optional(),
   sellerType: z.enum(['owner', 'agency']).optional(),
   commercialTransactionMode: z.enum(['rent', 'sale']).optional(),
   amenities: z.array(z.string().trim().max(60)).optional(),
@@ -91,8 +96,11 @@ export const createPropertyListingSchema = z.object({
   currency: z.enum(['XAF', 'XOF', 'NGN', 'KES', 'GHS', 'USD', 'EUR']).default('XAF'),
   rentalPeriod: z.enum(['daily', 'weekly', 'monthly', 'yearly']).nullable().optional(),
   regionCode: z.string().trim().min(2).max(10),
+  division: z.string().trim().max(120).optional(),
+  subdivision: z.string().trim().max(120).optional(),
   citySlug: z.string().trim().min(2).max(80),
   neighbourhood: z.string().trim().max(120).optional(),
+  streetName: z.string().trim().max(160).optional(),
   address: z.string().trim().max(240).optional(),
   streetOrLandmark: z.string().trim().max(240).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
@@ -280,8 +288,11 @@ export const phase3PropertySubmissionSchema = z
     guesthouseRoomsCount: z.number().int().min(1).max(200).nullable().optional(),
     countryCode: z.string().trim().min(2).max(4).default('CM'),
     regionCode: z.string().trim().min(2).max(10),
+    division: z.string().trim().max(120).optional(),
+    subdivision: z.string().trim().max(120).optional(),
     citySlug: z.string().trim().min(2).max(80),
     neighbourhood: z.string().trim().max(120).optional(),
+    streetName: z.string().trim().max(160).optional(),
     address: z.string().trim().max(240).optional(),
     streetOrLandmark: z.string().trim().max(240).optional(),
     latitude: z.number().min(-90).max(90).nullable().optional(),
@@ -454,8 +465,11 @@ export const adminLocationCorrectionSchema = z
     coordinateStatus: z.enum(['unverified', 'verified', 'invalid', 'missing', 'flagged']),
     countryCode: z.string().trim().min(2).max(4).optional(),
     regionCode: z.string().trim().min(2).max(10).optional(),
+    division: z.string().trim().max(120).nullable().optional(),
+    subdivision: z.string().trim().max(120).nullable().optional(),
     citySlug: z.string().trim().min(2).max(80).optional(),
     neighbourhood: z.string().trim().max(120).nullable().optional(),
+    streetName: z.string().trim().max(160).nullable().optional(),
     streetOrLandmark: z.string().trim().max(240).nullable().optional(),
     notes: z.string().trim().min(4, 'Audit note (min 4 characters) is required').max(1000),
   })
@@ -616,8 +630,10 @@ export function filterAndSortProperties(
     ? HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard)
     : undefined;
 
-  const keyword = filters.keyword?.trim().toLowerCase() ?? '';
-  const neighbourhoodFilter = filters.neighbourhood?.trim().toLowerCase() ?? '';
+  const keyword = normalizeGeoText(filters.keyword);
+  const neighbourhoodFilter = normalizeGeoText(filters.neighbourhood);
+  const divisionFilter = normalizeGeoText(filters.division);
+  const subdivisionFilter = normalizeGeoText(filters.subdivision);
 
   const hasCenter = isValidCoordinatePair(filters.centerLat, filters.centerLng);
   const hasBounds =
@@ -683,6 +699,15 @@ export function filterAndSortProperties(
         continue;
       }
     }
+    if (filters.verifiedOnly === true && !isVerifiedListingOrAdvertiser(item)) {
+      continue;
+    }
+    if (divisionFilter && !normalizeGeoText(item.division).includes(divisionFilter)) {
+      continue;
+    }
+    if (subdivisionFilter && !normalizeGeoText(item.subdivision).includes(subdivisionFilter)) {
+      continue;
+    }
     if (filters.sellerType === 'agency' && !item.agencyId) continue;
     if (filters.sellerType === 'owner' && item.agencyId) continue;
 
@@ -747,11 +772,13 @@ export function filterAndSortProperties(
       if (!hasAll) continue;
     }
     if (neighbourhoodFilter) {
-      const n = (item.neighbourhood ?? '').toLowerCase();
+      const n = normalizeGeoText(item.neighbourhood);
       if (!n.includes(neighbourhoodFilter)) continue;
     }
     if (keyword) {
-      const haystack = `${item.title} ${item.description} ${item.cityName} ${item.neighbourhood ?? ''} ${item.propertyType}`.toLowerCase();
+      const haystack = normalizeGeoText(
+        `${item.title} ${item.description} ${item.cityName} ${item.neighbourhood ?? ''} ${item.division ?? ''} ${item.subdivision ?? ''} ${item.propertyType}`,
+      );
       if (!haystack.includes(keyword)) continue;
     }
 

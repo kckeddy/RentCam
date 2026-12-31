@@ -35,6 +35,7 @@ import {
 } from '../../../shared/navigation/navigationConfig';
 import { hasSuperAdminAccess } from '../../../shared/security/rbac';
 import type { AppRole, SupportedLanguage } from '../../../shared/types/domain';
+import { RentcamBrand } from '../../components/brand/RentcamBrand';
 
 const ADMIN_ITEM_ICONS: Record<AdminSidebarItemId, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
@@ -150,16 +151,20 @@ export function AdminSidebarNav({
 
   return (
     <div className="space-y-3">
-      {!compact && (
-        <div className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3">
+      {compact ? (
+        <div className="flex justify-center py-1">
+          <RentcamBrand variant="symbol" size="xs" />
+        </div>
+      ) : (
+        <div className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-xs font-bold text-[#141A17]">{t.admin.title}</p>
-            <span className="rounded bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+            <span className="rounded bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
               {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}
             </span>
           </div>
           {userEmail && (
-            <p className="mt-1 truncate font-mono text-[11px] text-[#4F5B54]">{userEmail}</p>
+            <p className="mt-1 truncate font-mono text-[11px] text-[#4B5750]">{userEmail}</p>
           )}
         </div>
       )}
@@ -168,13 +173,13 @@ export function AdminSidebarNav({
         {groups.map((group) => {
           const isExpanded = compact ? true : expandedGroups[group.id];
           return (
-            <div key={group.id} className="border-b border-[#EFECE6] pb-2 last:border-b-0">
+            <div key={group.id} className="border-b border-[#EFEFEA] pb-2 last:border-b-0">
               {!compact && (
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={isExpanded}
-                  className="flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 py-1 text-left text-[11px] font-bold uppercase tracking-wider text-[#4F5B54] transition-colors hover:bg-[#F7F6F2] hover:text-[#141A17]"
+                  className="flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 py-1 text-left text-[11px] font-bold uppercase tracking-wider text-[#4B5750] transition-colors hover:bg-[#F7F7F5] hover:text-[#141A17]"
                 >
                   <span>{groupLabels[group.id]}</span>
                   <ChevronDown
@@ -207,12 +212,12 @@ export function AdminSidebarNav({
                           }}
                           className={`flex min-h-[44px] w-full items-center ${
                             compact ? 'justify-center px-2' : 'justify-between px-3'
-                          } gap-2.5 rounded-lg py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#0F3D2E] ${
+                          } gap-2.5 rounded-lg py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#14532D] ${
                             active
-                              ? 'bg-[#0F3D2E] font-semibold text-white'
+                              ? 'bg-[#14532D] font-semibold text-white'
                               : isSignOut
                                 ? 'font-medium text-[#991B1B] hover:bg-[#FEF2F2]'
-                                : 'font-medium text-[#141A17] hover:bg-[#F7F6F2]'
+                                : 'font-medium text-[#141A17] hover:bg-[#F7F7F5]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
@@ -222,7 +227,7 @@ export function AdminSidebarNav({
                                   ? 'text-white'
                                   : isSignOut
                                     ? 'text-[#B91C1C]'
-                                    : 'text-[#0F3D2E]'
+                                    : 'text-[#14532D]'
                               }`}
                             />
                             {!compact && <span className="truncate">{itemLabels[item.id]}</span>}
@@ -231,7 +236,7 @@ export function AdminSidebarNav({
                           {!compact && badge > 0 && (
                             <span
                               className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                                active ? 'bg-white text-[#0F3D2E]' : 'bg-[#B91C1C] text-white'
+                                active ? 'bg-[#F28C28] text-[#141A17]' : 'bg-[#F28C28] text-[#141A17]'
                               }`}
                             >
                               {badge > 99 ? '99+' : badge}

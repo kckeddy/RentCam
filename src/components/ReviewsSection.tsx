@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { CheckCircle2, Edit3, Flag, MessageSquare, ShieldAlert, Star } from 'lucide-react';
+import { RentcamSkeletonList } from './brand/RentcamLoader';
 import { getTranslations } from '../../shared/i18n/translations';
 import type { SupportedLanguage } from '../../shared/types/domain';
 import type { ReviewEligibilityOption, ReviewRecord } from '../../shared/types/trust';
@@ -238,11 +239,11 @@ export function ReviewsSection({
   };
 
   return (
-    <section className="rounded-xl border border-[#E2DFD7] bg-white p-4">
+    <section className="rounded-xl border border-[#E2E4DF] bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h4 className="font-display text-sm font-bold text-[#141A17]">{t.trust.reviewsTitle}</h4>
-          <p className="text-[11px] text-[#4F5B54]">
+          <p className="text-[11px] text-[#4B5750]">
             {language === 'fr'
               ? 'Reserves aux sejours termines et transactions verifiees uniquement.'
               : 'Restricted strictly to completed stays and verified interactions — never fabricated.'}
@@ -256,19 +257,19 @@ export function ReviewsSection({
               <span className="font-mono text-sm font-bold tabular-nums text-[#141A17]">
                 {averageRating.toFixed(1)}
               </span>
-              <span className="text-xs text-[#4F5B54] tabular-nums">({reviewsCount})</span>
+              <span className="text-xs text-[#4B5750] tabular-nums">({reviewsCount})</span>
             </div>
           ) : (
-            <span className="text-xs font-medium text-[#4F5B54]">{t.trust.noReviewsYet}</span>
+            <span className="text-xs font-medium text-[#4B5750]">{t.trust.noReviewsYet}</span>
           )}
         </div>
       </div>
 
       {reviewsCount > 0 && (
-        <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-[#F7F6F2] p-2.5 text-[11px] sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-[#F7F7F5] p-2.5 text-[11px] sm:grid-cols-4">
           {(['communication', 'accuracy', 'professionalism', 'responsiveness'] as const).map((k) => (
             <div key={k} className="flex items-center justify-between gap-2">
-              <span className="capitalize text-[#4F5B54]">{k}</span>
+              <span className="capitalize text-[#4B5750]">{k}</span>
               <span className="font-mono font-semibold tabular-nums text-[#141A17]">
                 {breakdown[k] !== null ? `${breakdown[k]!.toFixed(1)}/5` : '—'}
               </span>
@@ -283,7 +284,7 @@ export function ReviewsSection({
         </p>
       )}
       {feedback && (
-        <p className="mt-3 rounded-lg border border-[#0F3D2E]/30 bg-[#EAF3EF] px-3 py-2 text-xs text-[#0F3D2E]">
+        <p className="mt-3 rounded-lg border border-[#14532D]/30 bg-[#EAF3EF] px-3 py-2 text-xs text-[#14532D]">
           {feedback}
         </p>
       )}
@@ -291,11 +292,11 @@ export function ReviewsSection({
       {eligibilities.length > 0 && (
         <form onSubmit={handleSubmitReview} className="mt-4 space-y-3 rounded-xl border border-[#D8D4CA] bg-[#FBFBF9] p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#0F3D2E]">{t.trust.writeReviewCta}</span>
+            <span className="text-xs font-bold text-[#14532D]">{t.trust.writeReviewCta}</span>
             <select
               value={selectedRef}
               onChange={(e) => setSelectedRef(e.target.value)}
-              className="rounded-lg border border-[#E2DFD7] bg-white px-2.5 py-1 text-xs"
+              className="rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1 text-xs"
             >
               {eligibilities.map((opt) => (
                 <option key={opt.eligibilityReferenceId} value={opt.eligibilityReferenceId}>
@@ -311,7 +312,7 @@ export function ReviewsSection({
               <select
                 value={rating}
                 onChange={(e) => setRating(Number(e.target.value))}
-                className="rounded border border-[#E2DFD7] bg-white px-2 py-1 font-mono"
+                className="rounded border border-[#E2E4DF] bg-white px-2 py-1 font-mono"
               >
                 {[5, 4, 3, 2, 1].map((n) => (
                   <option key={n} value={n}>{n} ★</option>
@@ -320,25 +321,25 @@ export function ReviewsSection({
             </label>
             <label className="flex flex-col gap-1">
               <span>Communication</span>
-              <select value={commRating} onChange={(e) => setCommRating(Number(e.target.value))} className="rounded border border-[#E2DFD7] bg-white px-2 py-1 font-mono">
+              <select value={commRating} onChange={(e) => setCommRating(Number(e.target.value))} className="rounded border border-[#E2E4DF] bg-white px-2 py-1 font-mono">
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1">
               <span>Accuracy</span>
-              <select value={accRating} onChange={(e) => setAccRating(Number(e.target.value))} className="rounded border border-[#E2DFD7] bg-white px-2 py-1 font-mono">
+              <select value={accRating} onChange={(e) => setAccRating(Number(e.target.value))} className="rounded border border-[#E2E4DF] bg-white px-2 py-1 font-mono">
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1">
               <span>Professionalism</span>
-              <select value={profRating} onChange={(e) => setProfRating(Number(e.target.value))} className="rounded border border-[#E2DFD7] bg-white px-2 py-1 font-mono">
+              <select value={profRating} onChange={(e) => setProfRating(Number(e.target.value))} className="rounded border border-[#E2E4DF] bg-white px-2 py-1 font-mono">
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1">
               <span>Responsiveness</span>
-              <select value={respRating} onChange={(e) => setRespRating(Number(e.target.value))} className="rounded border border-[#E2DFD7] bg-white px-2 py-1 font-mono">
+              <select value={respRating} onChange={(e) => setRespRating(Number(e.target.value))} className="rounded border border-[#E2E4DF] bg-white px-2 py-1 font-mono">
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
@@ -348,7 +349,7 @@ export function ReviewsSection({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Headline (optional)"
-            className="w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs"
+            className="w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs"
           />
           <textarea
             required
@@ -357,12 +358,12 @@ export function ReviewsSection({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Share your honest experience..."
-            className="w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-2 text-xs"
+            className="w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 text-xs"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-[#0F3D2E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+            className="rounded-lg bg-[#14532D] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
           >
             {submitting ? 'Publishing...' : 'Publish Verified Review'}
           </button>
@@ -371,39 +372,39 @@ export function ReviewsSection({
 
       <div className="mt-4 space-y-3">
         {loading ? (
-          <p className="text-xs text-[#4F5B54]">Loading reviews...</p>
+          <RentcamSkeletonList rows={2} />
         ) : reviews.length === 0 ? (
-          <p className="rounded-lg bg-[#F7F6F2] px-3 py-2.5 text-xs text-[#4F5B54]">
+          <p className="rounded-lg bg-[#F7F7F5] px-3 py-2.5 text-xs text-[#4B5750]">
             {language === 'fr'
               ? 'Aucun avis verifie publie pour le moment.'
               : 'No verified reviews published yet. Only guests or buyers with completed verified interactions may submit feedback.'}
           </p>
         ) : (
           reviews.map((rev) => (
-            <div key={rev.id} className="rounded-xl border border-[#E2DFD7] p-3.5 text-xs">
+            <div key={rev.id} className="rounded-xl border border-[#E2E4DF] p-3.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-[#141A17]">{rev.authorDisplayName}</span>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EAF3EF] px-1.5 py-0.5 text-[10px] font-medium text-[#0F3D2E]">
+                  <span className="inline-flex items-center gap-1 rounded bg-[#EAF3EF] px-1.5 py-0.5 text-[10px] font-medium text-[#14532D]">
                     <CheckCircle2 className="h-3 w-3" />
                     {rev.eligibilityType.replace(/_/g, ' ')}
                   </span>
-                  {rev.editedAt && <span className="text-[10px] text-[#4F5B54]">(Edited)</span>}
+                  {rev.editedAt && <span className="text-[10px] text-[#4B5750]">(Edited)</span>}
                 </div>
                 <div className="flex items-center gap-2">
                   <StarRow rating={rev.rating} />
-                  <span className="text-[11px] text-[#4F5B54] tabular-nums">
+                  <span className="text-[11px] text-[#4B5750] tabular-nums">
                     {new Date(rev.createdAt).toLocaleDateString()}
                   </span>
                 </div>
               </div>
 
               {editingId === rev.id ? (
-                <div className="mt-2 space-y-2 rounded-lg bg-[#F7F6F2] p-2.5">
+                <div className="mt-2 space-y-2 rounded-lg bg-[#F7F7F5] p-2.5">
                   <select
                     value={editRating}
                     onChange={(e) => setEditRating(Number(e.target.value))}
-                    className="rounded border border-[#E2DFD7] bg-white px-2 py-1 text-xs"
+                    className="rounded border border-[#E2E4DF] bg-white px-2 py-1 text-xs"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>{n} ★</option>
@@ -413,20 +414,20 @@ export function ReviewsSection({
                     rows={2}
                     value={editComment}
                     onChange={(e) => setEditComment(e.target.value)}
-                    className="w-full rounded border border-[#E2DFD7] bg-white px-2 py-1.5 text-xs"
+                    className="w-full rounded border border-[#E2E4DF] bg-white px-2 py-1.5 text-xs"
                   />
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => handleSaveEdit(rev.id)}
-                      className="rounded bg-[#0F3D2E] px-3 py-1 text-[11px] font-semibold text-white"
+                      className="rounded bg-[#14532D] px-3 py-1 text-[11px] font-semibold text-white"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded border border-[#E2DFD7] bg-white px-3 py-1 text-[11px]"
+                      className="rounded border border-[#E2E4DF] bg-white px-3 py-1 text-[11px]"
                     >
                       Cancel
                     </button>
@@ -435,20 +436,20 @@ export function ReviewsSection({
               ) : (
                 <>
                   {rev.title && <p className="mt-1.5 font-semibold text-[#141A17]">{rev.title}</p>}
-                  {rev.comment && <p className="mt-1 leading-relaxed text-[#4F5B54]">{rev.comment}</p>}
+                  {rev.comment && <p className="mt-1 leading-relaxed text-[#4B5750]">{rev.comment}</p>}
                 </>
               )}
 
               {rev.response && (
-                <div className="mt-2.5 rounded-lg border border-[#E2DFD7] bg-[#FBFBF9] p-2.5">
-                  <p className="text-[11px] font-semibold text-[#0F3D2E]">
+                <div className="mt-2.5 rounded-lg border border-[#E2E4DF] bg-[#FBFBF9] p-2.5">
+                  <p className="text-[11px] font-semibold text-[#14532D]">
                     Response from {rev.response.responderName}
                   </p>
-                  <p className="mt-1 text-xs text-[#4F5B54]">{rev.response.body}</p>
+                  <p className="mt-1 text-xs text-[#4B5750]">{rev.response.body}</p>
                 </div>
               )}
 
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-[#4F5B54]">
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-[#4B5750]">
                 {rev.canEdit && (
                   <button
                     type="button"
@@ -457,7 +458,7 @@ export function ReviewsSection({
                       setEditRating(rev.rating);
                       setEditComment(rev.comment ?? '');
                     }}
-                    className="inline-flex items-center gap-1 font-medium text-[#0F3D2E] hover:underline"
+                    className="inline-flex items-center gap-1 font-medium text-[#14532D] hover:underline"
                   >
                     <Edit3 className="h-3 w-3" /> Edit review
                   </button>
@@ -466,7 +467,7 @@ export function ReviewsSection({
                   <button
                     type="button"
                     onClick={() => setReplyingId(rev.id)}
-                    className="inline-flex items-center gap-1 font-medium text-[#0F3D2E] hover:underline"
+                    className="inline-flex items-center gap-1 font-medium text-[#14532D] hover:underline"
                   >
                     <MessageSquare className="h-3 w-3" /> Post public response
                   </button>
@@ -481,26 +482,26 @@ export function ReviewsSection({
               </div>
 
               {replyingId === rev.id && (
-                <div className="mt-2 space-y-2 rounded-lg bg-[#F7F6F2] p-2.5">
+                <div className="mt-2 space-y-2 rounded-lg bg-[#F7F7F5] p-2.5">
                   <textarea
                     rows={2}
                     value={replyBody}
                     onChange={(e) => setReplyBody(e.target.value)}
                     placeholder="Write one public response..."
-                    className="w-full rounded border border-[#E2DFD7] bg-white px-2 py-1.5 text-xs"
+                    className="w-full rounded border border-[#E2E4DF] bg-white px-2 py-1.5 text-xs"
                   />
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => handleSendResponse(rev.id)}
-                      className="rounded bg-[#0F3D2E] px-3 py-1 text-[11px] font-semibold text-white"
+                      className="rounded bg-[#14532D] px-3 py-1 text-[11px] font-semibold text-white"
                     >
                       Publish Response
                     </button>
                     <button
                       type="button"
                       onClick={() => setReplyingId(null)}
-                      className="rounded border border-[#E2DFD7] bg-white px-3 py-1 text-[11px]"
+                      className="rounded border border-[#E2E4DF] bg-white px-3 py-1 text-[11px]"
                     >
                       Cancel
                     </button>
@@ -517,7 +518,7 @@ export function ReviewsSection({
                     value={reportNote}
                     onChange={(e) => setReportNote(e.target.value)}
                     placeholder="Reason or details (fake review, harassment, spam)..."
-                    className="w-full rounded border border-[#E2DFD7] bg-white px-2.5 py-1 text-xs"
+                    className="w-full rounded border border-[#E2E4DF] bg-white px-2.5 py-1 text-xs"
                   />
                   <button
                     type="button"

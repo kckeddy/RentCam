@@ -258,15 +258,15 @@ export function AdminCommunicationPanel({
   return (
     <div className="space-y-6">
       {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-white p-4">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setSubTab('support')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'support'
-                ? 'bg-[#0F3D2E] text-white'
-                : 'bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'bg-[#14532D] text-white'
+                : 'bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             <LifeBuoy className="h-3.5 w-3.5" />
@@ -277,8 +277,8 @@ export function AdminCommunicationPanel({
             onClick={() => setSubTab('announcements')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'announcements'
-                ? 'bg-[#0F3D2E] text-white'
-                : 'bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'bg-[#14532D] text-white'
+                : 'bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             <Megaphone className="h-3.5 w-3.5" />
@@ -289,8 +289,8 @@ export function AdminCommunicationPanel({
             onClick={() => setSubTab('audit')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'audit'
-                ? 'bg-[#0F3D2E] text-white'
-                : 'bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'bg-[#14532D] text-white'
+                : 'bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             <Activity className="h-3.5 w-3.5" />
@@ -301,12 +301,14 @@ export function AdminCommunicationPanel({
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 text-[#14532D] ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
         </button>
       </div>
+      {loading && <div aria-hidden="true" className="rounded-full rentcam-loading-hairline" />}
 
       {error && (
         <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B]">
@@ -314,7 +316,7 @@ export function AdminCommunicationPanel({
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3 text-xs font-medium text-[#0F3D2E]">
+        <div className="rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3 text-xs font-medium text-[#14532D]">
           {feedback}
         </div>
       )}
@@ -322,13 +324,13 @@ export function AdminCommunicationPanel({
       {/* TAB 1: SUPPORT QUEUE */}
       {subTab === 'support' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-4 lg:col-span-5">
+          <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-4 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-bold text-[#141A17]">Ticket Queue</h3>
               <select
                 value={ticketStatusFilter}
                 onChange={(e) => setTicketStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs font-semibold"
+                className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs font-semibold"
               >
                 <option value="all">All Statuses</option>
                 <option value="OPEN">OPEN</option>
@@ -341,7 +343,7 @@ export function AdminCommunicationPanel({
 
             <div className="max-h-[480px] space-y-2 overflow-y-auto">
               {tickets.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[#4F5B54]">No support tickets match filter.</p>
+                <p className="py-6 text-center text-xs text-[#4B5750]">No support tickets match filter.</p>
               ) : (
                 tickets.map((tk) => (
                   <button
@@ -350,18 +352,18 @@ export function AdminCommunicationPanel({
                     onClick={() => inspectTicket(tk.id)}
                     className={`w-full rounded-xl border p-3 text-left ${
                       selectedTicket?.id === tk.id
-                        ? 'border-[#0F3D2E] bg-[#EEF5F1]'
-                        : 'border-[#E2DFD7] bg-[#F7F6F2]'
+                        ? 'border-[#14532D] bg-[#ECF5EF]'
+                        : 'border-[#E2E4DF] bg-[#F7F7F5]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                      <span className="font-bold text-[#0F3D2E]">{tk.ticketNumber}</span>
+                      <span className="font-bold text-[#14532D]">{tk.ticketNumber}</span>
                       <span className="rounded bg-white px-2 py-0.5 font-bold uppercase text-[#141A17]">
                         {tk.status} · {tk.priority}
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-semibold text-[#141A17]">{tk.subject}</p>
-                    <p className="mt-0.5 text-[11px] text-[#4F5B54]">
+                    <p className="mt-0.5 text-[11px] text-[#4B5750]">
                       {tk.userName || tk.userEmail || tk.userId.slice(0, 8)} ·{' '}
                       {tk.category.replace(/_/g, ' ')}
                     </p>
@@ -371,16 +373,16 @@ export function AdminCommunicationPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 lg:col-span-7">
+          <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 lg:col-span-7">
             {!selectedTicket ? (
-              <p className="py-16 text-center text-xs text-[#4F5B54]">
+              <p className="py-16 text-center text-xs text-[#4B5750]">
                 Select a ticket on the left to inspect conversation, update status, or post internal staff notes.
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE6] pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFEFEA] pb-3">
                   <div>
-                    <p className="font-mono text-xs font-bold text-[#0F3D2E]">
+                    <p className="font-mono text-xs font-bold text-[#14532D]">
                       {selectedTicket.ticketNumber} · {selectedTicket.userName || 'Member'} ({selectedTicket.userEmail || ''})
                     </p>
                     <h4 className="font-display text-base font-bold text-[#141A17]">
@@ -396,7 +398,7 @@ export function AdminCommunicationPanel({
                           status: e.target.value as SupportTicketStatus,
                         })
                       }
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs font-semibold"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs font-semibold"
                     >
                       <option value="OPEN">OPEN</option>
                       <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -411,7 +413,7 @@ export function AdminCommunicationPanel({
                           priority: e.target.value as SupportTicketPriority,
                         })
                       }
-                      className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-2.5 py-1 text-xs font-semibold"
+                      className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2.5 py-1 text-xs font-semibold"
                     >
                       <option value="low">Low</option>
                       <option value="normal">Normal</option>
@@ -427,10 +429,10 @@ export function AdminCommunicationPanel({
                       key={m.id}
                       className={`rounded-xl p-3 text-xs ${
                         m.isInternalNote
-                          ? 'border border-[#B68D40]/40 bg-[#FAF6EC] text-[#6B4F12]'
+                          ? 'border border-[#F28C28]/40 bg-[#FAF6EC] text-[#6B4F12]'
                           : m.senderRole === 'user'
-                            ? 'border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17]'
-                            : 'bg-[#0F3D2E] text-white'
+                            ? 'border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17]'
+                            : 'bg-[#14532D] text-white'
                       }`}
                     >
                       <p className="text-[10px] font-bold uppercase opacity-80">
@@ -444,7 +446,7 @@ export function AdminCommunicationPanel({
                   ))}
                 </div>
 
-                <form onSubmit={handlePostAdminReply} className="space-y-2 border-t border-[#EFECE6] pt-3">
+                <form onSubmit={handlePostAdminReply} className="space-y-2 border-t border-[#EFEFEA] pt-3">
                   <textarea
                     rows={2}
                     value={adminReplyBody}
@@ -454,7 +456,7 @@ export function AdminCommunicationPanel({
                         ? 'Add internal admin note (hidden from user)...'
                         : 'Write a public support reply (triggers in-app + email notification)...'
                     }
-                    className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-xs"
+                    className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-2.5 text-xs"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B4F12]">
@@ -462,14 +464,14 @@ export function AdminCommunicationPanel({
                         type="checkbox"
                         checked={replyInternal}
                         onChange={(e) => setReplyInternal(e.target.checked)}
-                        className="accent-[#B68D40]"
+                        className="accent-[#F28C28]"
                       />
                       <span>Internal staff note only</span>
                     </label>
                     <button
                       type="submit"
                       disabled={!adminReplyBody.trim()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                       <span>{replyInternal ? 'Save Internal Note' : 'Send Support Reply'}</span>
@@ -487,7 +489,7 @@ export function AdminCommunicationPanel({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleCreateAnnouncement}
-            className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-5 lg:col-span-5"
+            className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-5 lg:col-span-5"
           >
             <h3 className="font-display text-base font-bold text-[#141A17]">
               Broadcast Platform Announcement
@@ -497,7 +499,7 @@ export function AdminCommunicationPanel({
               <select
                 value={audience}
                 onChange={(e) => setAudience(e.target.value as AnnouncementAudience)}
-                className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold"
+                className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold"
               >
                 <option value="all_users">All Users</option>
                 <option value="property_owners">Property Owners & Agents</option>
@@ -509,7 +511,7 @@ export function AdminCommunicationPanel({
               <select
                 value={publishMode}
                 onChange={(e) => setPublishMode(e.target.value as typeof publishMode)}
-                className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold"
+                className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold"
               >
                 <option value="publish_now">Publish Immediately</option>
                 <option value="schedule">Schedule Future Publish</option>
@@ -518,14 +520,14 @@ export function AdminCommunicationPanel({
             </div>
 
             {publishMode === 'schedule' && (
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 Scheduled Publish Time
                 <input
                   type="datetime-local"
                   required
                   value={scheduledForInput}
                   onChange={(e) => setScheduledForInput(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
                 />
               </label>
             )}
@@ -537,7 +539,7 @@ export function AdminCommunicationPanel({
               value={titleEn}
               onChange={(e) => setTitleEn(e.target.value)}
               placeholder="Title (English)"
-              className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
             />
             <input
               type="text"
@@ -546,7 +548,7 @@ export function AdminCommunicationPanel({
               value={titleFr}
               onChange={(e) => setTitleFr(e.target.value)}
               placeholder="Titre (Francais)"
-              className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs"
             />
             <textarea
               required
@@ -555,7 +557,7 @@ export function AdminCommunicationPanel({
               value={bodyEn}
               onChange={(e) => setBodyEn(e.target.value)}
               placeholder="Message body (English)"
-              className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-2.5 text-xs"
             />
             <textarea
               required
@@ -564,7 +566,7 @@ export function AdminCommunicationPanel({
               value={bodyFr}
               onChange={(e) => setBodyFr(e.target.value)}
               placeholder="Contenu du message (Francais)"
-              className="w-full rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-xs"
+              className="w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-2.5 text-xs"
             />
 
             <div className="flex flex-wrap gap-4 text-xs">
@@ -576,7 +578,7 @@ export function AdminCommunicationPanel({
                     setIsEssentialNotice(e.target.checked);
                     if (e.target.checked) setIsMarketing(false);
                   }}
-                  className="accent-[#0F3D2E]"
+                  className="accent-[#14532D]"
                 />
                 <span>Essential Service Notice</span>
               </label>
@@ -588,7 +590,7 @@ export function AdminCommunicationPanel({
                     setIsMarketing(e.target.checked);
                     if (e.target.checked) setIsEssentialNotice(false);
                   }}
-                  className="accent-[#B68D40]"
+                  className="accent-[#F28C28]"
                 />
                 <span>Optional Marketing (Opt-in only)</span>
               </label>
@@ -597,24 +599,24 @@ export function AdminCommunicationPanel({
             <button
               type="submit"
               disabled={creatingAnn}
-              className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#195843] disabled:opacity-50"
+              className="w-full rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
             >
               {creatingAnn ? 'Processing...' : publishMode === 'publish_now' ? 'Broadcast Now' : 'Save Announcement'}
             </button>
           </form>
 
-          <div className="space-y-3 rounded-xl border border-[#E2DFD7] bg-white p-5 lg:col-span-7">
+          <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-white p-5 lg:col-span-7">
             <h3 className="font-display text-base font-bold text-[#141A17]">
               Announcements History ({announcements.length})
             </h3>
             {announcements.length === 0 ? (
-              <p className="text-xs text-[#4F5B54]">No platform announcements created yet.</p>
+              <p className="text-xs text-[#4B5750]">No platform announcements created yet.</p>
             ) : (
               <div className="space-y-3">
                 {announcements.map((a) => (
-                  <div key={a.id} className="rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3.5 text-xs space-y-1.5">
+                  <div key={a.id} className="rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3.5 text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase text-[#0F3D2E]">
+                      <span className="font-mono text-[10px] font-bold uppercase text-[#14532D]">
                         {a.status} · {a.targetAudience.replace(/_/g, ' ')}
                         {a.isMarketing ? ' · Marketing' : ' · Essential'}
                       </span>
@@ -625,7 +627,7 @@ export function AdminCommunicationPanel({
                     <p className="font-semibold text-[#141A17]">
                       {language === 'fr' ? a.titleFr : a.titleEn}
                     </p>
-                    <p className="text-[#4F5B54]">
+                    <p className="text-[#4B5750]">
                       {language === 'fr' ? a.bodyFr : a.bodyEn}
                     </p>
                     {a.scheduledFor && a.status === 'scheduled' && (
@@ -639,7 +641,7 @@ export function AdminCommunicationPanel({
                         <button
                           type="button"
                           onClick={() => handlePublishExisting(a.id)}
-                          className="rounded-md bg-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-white"
+                          className="rounded-md bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white"
                         >
                           Publish Now
                         </button>
@@ -664,22 +666,22 @@ export function AdminCommunicationPanel({
       {subTab === 'audit' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-1">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-xs font-bold text-[#141A17]">
-                <Mail className="h-4 w-4 text-[#0F3D2E]" /> Email Adapter
+                <Mail className="h-4 w-4 text-[#14532D]" /> Email Adapter
               </p>
-              <p className="text-xs text-[#4F5B54]">{emailProvider?.message}</p>
+              <p className="text-xs text-[#4B5750]">{emailProvider?.message}</p>
             </div>
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-1">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-xs font-bold text-[#141A17]">
-                <BellRing className="h-4 w-4 text-[#0F3D2E]" /> Web Push (VAPID)
+                <BellRing className="h-4 w-4 text-[#14532D]" /> Web Push (VAPID)
               </p>
-              <p className="text-xs text-[#4F5B54]">{pushProvider?.message}</p>
+              <p className="text-xs text-[#4B5750]">{pushProvider?.message}</p>
             </div>
-            <div className="flex flex-col justify-between rounded-xl border border-[#E2DFD7] bg-white p-4 space-y-2">
+            <div className="flex flex-col justify-between rounded-xl border border-[#E2E4DF] bg-white p-4 space-y-2">
               <div>
                 <p className="text-xs font-bold text-[#141A17]">Scheduled Reminder Engine</p>
-                <p className="text-[11px] text-[#4F5B54]">
+                <p className="text-[11px] text-[#4B5750]">
                   Runs check-in, hold expiry, viewing, listing expiry, and offer reminders.
                 </p>
               </div>
@@ -687,7 +689,7 @@ export function AdminCommunicationPanel({
                 type="button"
                 disabled={runningReminders}
                 onClick={handleRunRemindersNow}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F3D2E] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>{runningReminders ? 'Running...' : 'Run Scheduler Pass Now'}</span>
@@ -696,21 +698,21 @@ export function AdminCommunicationPanel({
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3">
               <h4 className="font-display text-sm font-bold text-[#141A17]">
                 Recent Email Delivery Audit ({recentEmails.length})
               </h4>
               {recentEmails.length === 0 ? (
-                <p className="text-xs text-[#4F5B54]">No email events logged yet.</p>
+                <p className="text-xs text-[#4B5750]">No email events logged yet.</p>
               ) : (
                 <div className="max-h-72 space-y-2 overflow-y-auto">
                   {recentEmails.map((em) => (
                     <div
                       key={String(em.id)}
-                      className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] p-2.5 text-xs"
+                      className="rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] p-2.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                        <span className="font-bold text-[#0F3D2E]">{String(em.status)}</span>
+                        <span className="font-bold text-[#14532D]">{String(em.status)}</span>
                         <span>{formatDoualaTimestamp(String(em.created_at), language)}</span>
                       </div>
                       <p className="mt-0.5 font-semibold text-[#141A17]">
@@ -725,24 +727,24 @@ export function AdminCommunicationPanel({
               )}
             </div>
 
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-5 space-y-3">
               <h4 className="font-display text-sm font-bold text-[#141A17]">
                 Recent Scheduled Reminders ({recentReminders.length})
               </h4>
               {recentReminders.length === 0 ? (
-                <p className="text-xs text-[#4F5B54]">No scheduled reminders dispatched yet.</p>
+                <p className="text-xs text-[#4B5750]">No scheduled reminders dispatched yet.</p>
               ) : (
                 <div className="max-h-72 space-y-2 overflow-y-auto">
                   {recentReminders.map((rem) => (
                     <div
                       key={rem.id}
-                      className="rounded-lg border border-[#EFECE6] bg-[#F7F6F2] p-2.5 text-xs"
+                      className="rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] p-2.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                        <span className="font-bold text-[#0F3D2E]">{rem.reminderType}</span>
+                        <span className="font-bold text-[#14532D]">{rem.reminderType}</span>
                         <span>{formatDoualaTimestamp(rem.dispatchedAt, language)}</span>
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#4F5B54]">
+                      <p className="mt-0.5 font-mono text-[11px] text-[#4B5750]">
                         {rem.entityType} · {rem.reminderKey}
                       </p>
                     </div>

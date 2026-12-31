@@ -11,6 +11,7 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react';
+import { RentcamEmptyState, RentcamSkeletonList } from './brand/RentcamLoader';
 import { formatMinorUnitsMoney } from '../../shared/constants/cameroon';
 import { getTranslations } from '../../shared/i18n/translations';
 import {
@@ -127,18 +128,18 @@ export function GuestReservationsPanel({
 
   if (!session) {
     return (
-      <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center">
-        <Calendar className="mx-auto h-10 w-10 text-[#0F3D2E]" />
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-8 text-center">
+        <Calendar className="mx-auto h-10 w-10 text-[#14532D]" />
         <h2 className="mt-3 font-display text-xl font-bold text-[#141A17]">
           {t.hospitality.myReservationsTitle}
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#4F5B54]">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#4B5750]">
           Sign in to view your reservation requests, track confirmations, and manage upcoming stays in Cameroon.
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white"
+          className="mt-5 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white"
         >
           {t.auth.signInCta}
         </button>
@@ -148,19 +149,19 @@ export function GuestReservationsPanel({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2DFD7] bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E4DF] bg-white p-6">
         <div>
           <h2 className="font-display text-xl font-bold text-[#141A17]">
             {t.hospitality.myReservationsTitle}
           </h2>
-          <p className="mt-1 text-sm text-[#4F5B54]">{t.hospitality.myReservationsSubtitle}</p>
+          <p className="mt-1 text-sm text-[#4B5750]">{t.hospitality.myReservationsSubtitle}</p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={loadReservations}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-white px-3.5 py-2 text-xs font-semibold text-[#141A17]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -168,7 +169,7 @@ export function GuestReservationsPanel({
           <button
             type="button"
             onClick={onBrowseGuesthouses}
-            className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+            className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white"
           >
             {t.hospitality.sectionTitle}
           </button>
@@ -193,8 +194,8 @@ export function GuestReservationsPanel({
             onClick={() => setTab(item.id)}
             className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
               tab === item.id
-                ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                : 'border-[#E2DFD7] bg-white text-[#4F5B54]'
+                ? 'border-[#14532D] bg-[#14532D] text-white'
+                : 'border-[#E2E4DF] bg-white text-[#4B5750]'
             }`}
           >
             {language === 'fr' ? item.fr : item.en}
@@ -214,16 +215,13 @@ export function GuestReservationsPanel({
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-[#E2DFD7] bg-white p-6 text-sm text-[#4F5B54]">
-          Loading your reservations...
-        </div>
+        <RentcamSkeletonList rows={4} />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center">
-          <p className="font-display text-base font-bold text-[#141A17]">No reservations in this view</p>
-          <p className="mt-1 text-xs text-[#4F5B54]">
-            Browse approved guesthouses and short-stay apartments to request a stay.
-          </p>
-        </div>
+        <RentcamEmptyState
+          icon={<Calendar className="h-6 w-6" />}
+          title="No reservations in this view"
+          description="Browse approved guesthouses and short-stay apartments to request a stay."
+        />
       ) : (
         <div className="space-y-4">
           {filtered.map((r) => {
@@ -235,12 +233,12 @@ export function GuestReservationsPanel({
             return (
               <div
                 key={r.id}
-                className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-4"
+                className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#0F3D2E]">
+                      <span className="font-mono text-xs font-bold text-[#14532D]">
                         {r.bookingReference || r.id.slice(0, 8)}
                       </span>
                       <span
@@ -255,8 +253,8 @@ export function GuestReservationsPanel({
                     <h3 className="mt-1 font-display text-lg font-bold text-[#141A17]">
                       {r.guesthouseName} — {r.roomTypeName}
                     </h3>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#4F5B54]">
-                      <MapPin className="h-3.5 w-3.5 text-[#0F3D2E]" />
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#4B5750]">
+                      <MapPin className="h-3.5 w-3.5 text-[#14532D]" />
                       <span>
                         {r.guesthouseNeighbourhood ? `${r.guesthouseNeighbourhood}, ` : ''}
                         {r.guesthouseCity}
@@ -265,10 +263,10 @@ export function GuestReservationsPanel({
                   </div>
 
                   <div className="text-right">
-                    <p className="font-mono text-lg font-bold tabular-nums text-[#0F3D2E]">
+                    <p className="font-mono text-lg font-bold tabular-nums text-[#14532D]">
                       {formatMinorUnitsMoney(r.totalMinorUnits, r.currency, language)}
                     </p>
-                    <p className="font-mono text-xs text-[#4F5B54]">
+                    <p className="font-mono text-xs text-[#4B5750]">
                       {r.checkInDate} → {r.checkOutDate} · {r.nightsCount} night(s)
                     </p>
                     <p className="text-[11px] text-[#78837C]">
@@ -278,17 +276,17 @@ export function GuestReservationsPanel({
                 </div>
 
                 {(r.operatorContactPhone || r.operatorContactEmail) && (
-                  <div className="flex flex-wrap items-center gap-4 border-t border-[#E2DFD7] pt-3 text-xs text-[#4F5B54]">
+                  <div className="flex flex-wrap items-center gap-4 border-t border-[#E2E4DF] pt-3 text-xs text-[#4B5750]">
                     <span className="font-semibold text-[#141A17]">Guesthouse Contact:</span>
                     {r.operatorContactPhone && (
                       <span className="inline-flex items-center gap-1 font-mono">
-                        <Phone className="h-3 w-3 text-[#0F3D2E]" />
+                        <Phone className="h-3 w-3 text-[#14532D]" />
                         {r.operatorContactPhone}
                       </span>
                     )}
                     {r.operatorContactEmail && (
                       <span className="inline-flex items-center gap-1">
-                        <Mail className="h-3 w-3 text-[#0F3D2E]" />
+                        <Mail className="h-3 w-3 text-[#14532D]" />
                         {r.operatorContactEmail}
                       </span>
                     )}
@@ -301,12 +299,12 @@ export function GuestReservationsPanel({
                   </p>
                 )}
                 {r.cancellationReason && (
-                  <p className="rounded-lg bg-[#F7F6F2] p-2.5 text-xs text-[#4F5B54]">
+                  <p className="rounded-lg bg-[#F7F7F5] p-2.5 text-xs text-[#4B5750]">
                     Cancellation reason: {r.cancellationReason}
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2DFD7] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E4DF] pt-3">
                   <div className="text-[11px] text-[#78837C]">
                     {r.holdExpiresAt && (r.status === 'pending' || r.status === 'accepted') && (
                       <span className="inline-flex items-center gap-1 font-mono">
@@ -321,7 +319,7 @@ export function GuestReservationsPanel({
                       <button
                         type="button"
                         onClick={() => onMessageGuesthouse(r)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0F3D2E]/35 bg-[#EEF5F1] px-3.5 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:bg-[#E0EFE8]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#14532D]/35 bg-[#ECF5EF] px-3.5 py-1.5 text-xs font-semibold text-[#14532D] hover:bg-[#E0EFE8]"
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
                         <span>{language === 'fr' ? 'Contacter l’hote' : 'Message Host'}</span>
@@ -349,11 +347,11 @@ export function GuestReservationsPanel({
       {/* Cancellation Confirmation Dialog */}
       {cancelTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#E2DFD7] bg-white p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E2E4DF] bg-white p-6 space-y-4">
             <h3 className="font-display text-lg font-bold text-[#141A17]">
               Cancel Reservation {cancelTarget.bookingReference}
             </h3>
-            <p className="text-xs leading-relaxed text-[#4F5B54]">
+            <p className="text-xs leading-relaxed text-[#4B5750]">
               {evaluateCancellationEligibility({
                 status: cancelTarget.status,
                 checkInDate: cancelTarget.checkInDate,
@@ -362,20 +360,20 @@ export function GuestReservationsPanel({
                 ? 'This cancellation is within the free cancellation window.'
                 : 'Notice: This request may fall outside the free cancellation cutoff in the guesthouse policy.'}
             </p>
-            <label className="block text-xs font-medium text-[#4F5B54]">
+            <label className="block text-xs font-medium text-[#4B5750]">
               Reason for cancellation (optional)
               <textarea
                 rows={2}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-lg border border-[#E2E4DF] px-3 py-2 text-xs"
               />
             </label>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="rounded-lg border border-[#E2DFD7] px-4 py-2 text-xs font-semibold text-[#141A17]"
+                className="rounded-lg border border-[#E2E4DF] px-4 py-2 text-xs font-semibold text-[#141A17]"
               >
                 Keep Booking
               </button>

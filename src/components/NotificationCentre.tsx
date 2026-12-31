@@ -12,6 +12,7 @@ import {
   Sliders,
   Trash2,
 } from 'lucide-react';
+import { RentcamSkeletonList } from './brand/RentcamLoader';
 import { getTranslations } from '../../shared/i18n/translations';
 import { formatDoualaTimestamp } from '../../shared/validation/communication';
 import type { SupportedLanguage } from '../../shared/types/domain';
@@ -288,18 +289,18 @@ export function NotificationCentre({
 
   if (!session) {
     return (
-      <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center">
-        <Bell className="mx-auto h-10 w-10 text-[#0F3D2E]" />
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-8 text-center">
+        <Bell className="mx-auto h-10 w-10 text-[#14532D]" />
         <h2 className="mt-3 font-display text-xl font-bold text-[#141A17]">
           {t.communication.notificationCentreTitle}
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#4F5B54]">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#4B5750]">
           {t.communication.notificationCentreSubtitle}
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white"
+          className="mt-5 rounded-lg bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white"
         >
           {t.auth.signInCta}
         </button>
@@ -310,12 +311,12 @@ export function NotificationCentre({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2DFD7] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E4DF] bg-white p-5">
         <div>
           <h2 className="font-display text-xl font-bold text-[#141A17]">
             {t.communication.notificationCentreTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-[#4F5B54]">
+          <p className="mt-0.5 text-xs text-[#4B5750]">
             {t.communication.notificationCentreSubtitle}
           </p>
         </div>
@@ -326,8 +327,8 @@ export function NotificationCentre({
             onClick={() => setSubTab('feed')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'feed'
-                ? 'bg-[#0F3D2E] text-white'
-                : 'border border-[#E2DFD7] bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'bg-[#14532D] text-white'
+                : 'border border-[#E2E4DF] bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             <Bell className="h-3.5 w-3.5" />
@@ -341,8 +342,8 @@ export function NotificationCentre({
             onClick={() => setSubTab('preferences')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'preferences'
-                ? 'bg-[#0F3D2E] text-white'
-                : 'border border-[#E2DFD7] bg-[#F7F6F2] text-[#4F5B54]'
+                ? 'bg-[#14532D] text-white'
+                : 'border border-[#E2E4DF] bg-[#F7F7F5] text-[#4B5750]'
             }`}
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -357,7 +358,7 @@ export function NotificationCentre({
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#0F3D2E]/30 bg-[#EEF5F1] p-3 text-xs font-medium text-[#0F3D2E]">
+        <div className="rounded-xl border border-[#14532D]/30 bg-[#ECF5EF] p-3 text-xs font-medium text-[#14532D]">
           {feedback}
         </div>
       )}
@@ -365,12 +366,12 @@ export function NotificationCentre({
       {subTab === 'feed' && (
         <div className="space-y-4">
           {/* Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DFD7] bg-white p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-white p-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as typeof category)}
-                className="rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                className="rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs font-semibold text-[#141A17]"
               >
                 {CATEGORY_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -379,12 +380,12 @@ export function NotificationCentre({
                 ))}
               </select>
 
-              <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#141A17]">
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs font-semibold text-[#141A17]">
                 <input
                   type="checkbox"
                   checked={unreadOnly}
                   onChange={(e) => setUnreadOnly(e.target.checked)}
-                  className="accent-[#0F3D2E]"
+                  className="accent-[#14532D]"
                 />
                 <span>{t.communication.unreadFilter}</span>
               </label>
@@ -394,7 +395,7 @@ export function NotificationCentre({
               <button
                 type="button"
                 onClick={loadNotifications}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E2DFD7] px-3 py-1.5 text-xs font-semibold text-[#4F5B54]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E4DF] px-3 py-1.5 text-xs font-semibold text-[#4B5750]"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -403,7 +404,7 @@ export function NotificationCentre({
                 type="button"
                 disabled={unreadCount === 0}
                 onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>{t.communication.markAllRead}</span>
@@ -412,26 +413,32 @@ export function NotificationCentre({
           </div>
 
           {/* List */}
-          <div className="divide-y divide-[#EFECE6] rounded-2xl border border-[#E2DFD7] bg-white">
+          <div className="divide-y divide-[#EFEFEA] rounded-2xl border border-[#E2E4DF] bg-white">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#4F5B54]">
-                {loading ? 'Loading notifications...' : t.communication.noNotifications}
-              </div>
+              loading ? (
+                <div className="p-4">
+                  <RentcamSkeletonList rows={4} />
+                </div>
+              ) : (
+                <div className="p-8 text-center text-xs text-[#4B5750]">
+                  {t.communication.noNotifications}
+                </div>
+              )
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
                   className={`flex flex-wrap items-start justify-between gap-4 p-4 ${
-                    n.isRead ? 'bg-white' : 'bg-[#EEF5F1]/60'
+                    n.isRead ? 'bg-white' : 'bg-[#ECF5EF]/60'
                   }`}
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-[#EFECE6] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#4F5B54]">
+                      <span className="rounded bg-[#EFEFEA] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#4B5750]">
                         {n.category}
                       </span>
                       {!n.isRead && (
-                        <span className="rounded bg-[#0F3D2E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        <span className="rounded bg-[#14532D] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                           UNREAD
                         </span>
                       )}
@@ -442,7 +449,7 @@ export function NotificationCentre({
                     <h3 className="text-sm font-semibold text-[#141A17]">
                       {language === 'fr' ? n.titleFr : n.titleEn}
                     </h3>
-                    <p className="text-xs leading-relaxed text-[#4F5B54]">
+                    <p className="text-xs leading-relaxed text-[#4B5750]">
                       {language === 'fr' ? n.bodyFr : n.bodyEn}
                     </p>
                   </div>
@@ -455,7 +462,7 @@ export function NotificationCentre({
                           if (!n.isRead) void handleMarkRead(n.id);
                           onNavigateActionUrl(n.actionUrl!, n);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[11px] font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 text-[11px] font-semibold text-white"
                       >
                         <ExternalLink className="h-3 w-3" />
                         <span>Open</span>
@@ -465,7 +472,7 @@ export function NotificationCentre({
                       <button
                         type="button"
                         onClick={() => handleMarkRead(n.id)}
-                        className="rounded-lg border border-[#E2DFD7] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F3D2E]"
+                        className="rounded-lg border border-[#E2E4DF] px-2.5 py-1.5 text-[11px] font-semibold text-[#14532D]"
                       >
                         Mark read
                       </button>
@@ -474,7 +481,7 @@ export function NotificationCentre({
                       type="button"
                       onClick={() => handleArchive(n.id)}
                       title={t.communication.archiveAction}
-                      className="rounded-lg border border-[#E2DFD7] p-1.5 text-[#4F5B54] hover:text-[#141A17]"
+                      className="rounded-lg border border-[#E2E4DF] p-1.5 text-[#4B5750] hover:text-[#141A17]"
                     >
                       <Archive className="h-3.5 w-3.5" />
                     </button>
@@ -482,7 +489,7 @@ export function NotificationCentre({
                       type="button"
                       onClick={() => handleDelete(n.id)}
                       title={t.communication.deleteAction}
-                      className="rounded-lg border border-[#E2DFD7] p-1.5 text-[#991B1B] hover:bg-[#FEF2F2]"
+                      className="rounded-lg border border-[#E2E4DF] p-1.5 text-[#991B1B] hover:bg-[#FEF2F2]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -496,18 +503,18 @@ export function NotificationCentre({
 
       {subTab === 'preferences' && prefs && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-[#E2DFD7] bg-white p-5 lg:col-span-7">
+          <div className="space-y-4 rounded-2xl border border-[#E2E4DF] bg-white p-5 lg:col-span-7">
             <div>
               <h3 className="font-display text-base font-bold text-[#141A17]">
                 {t.communication.preferencesTitle}
               </h3>
-              <p className="mt-0.5 text-xs text-[#4F5B54]">
+              <p className="mt-0.5 text-xs text-[#4B5750]">
                 {t.communication.preferencesSubtitle}
               </p>
             </div>
 
-            <div className="space-y-2.5 border-t border-[#EFECE6] pt-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-[#4F5B54]">
+            <div className="space-y-2.5 border-t border-[#EFEFEA] pt-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#4B5750]">
                 Delivery Channels
               </p>
               {(
@@ -519,7 +526,7 @@ export function NotificationCentre({
               ).map((ch) => (
                 <label
                   key={ch.key}
-                  className="flex items-center justify-between rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 py-2.5 text-xs font-semibold text-[#141A17]"
+                  className="flex items-center justify-between rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-xs font-semibold text-[#141A17]"
                 >
                   <span>{ch.label}</span>
                   <input
@@ -527,14 +534,14 @@ export function NotificationCentre({
                     disabled={savingPrefs}
                     checked={Boolean(prefs[ch.key])}
                     onChange={(e) => handleUpdatePref({ [ch.key]: e.target.checked })}
-                    className="h-4 w-4 accent-[#0F3D2E]"
+                    className="h-4 w-4 accent-[#14532D]"
                   />
                 </label>
               ))}
             </div>
 
-            <div className="space-y-2.5 border-t border-[#EFECE6] pt-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-[#4F5B54]">
+            <div className="space-y-2.5 border-t border-[#EFEFEA] pt-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#4B5750]">
                 Activity Categories
               </p>
               {(
@@ -550,7 +557,7 @@ export function NotificationCentre({
               ).map((cat) => (
                 <label
                   key={cat.key}
-                  className="flex items-center justify-between rounded-xl border border-[#E2DFD7] px-3.5 py-2 text-xs text-[#141A17]"
+                  className="flex items-center justify-between rounded-xl border border-[#E2E4DF] px-3.5 py-2 text-xs text-[#141A17]"
                 >
                   <span>{cat.label}</span>
                   <input
@@ -558,12 +565,12 @@ export function NotificationCentre({
                     disabled={savingPrefs}
                     checked={Boolean(prefs[cat.key])}
                     onChange={(e) => handleUpdatePref({ [cat.key]: e.target.checked })}
-                    className="h-4 w-4 accent-[#0F3D2E]"
+                    className="h-4 w-4 accent-[#14532D]"
                   />
                 </label>
               ))}
 
-              <label className="flex items-start justify-between gap-3 rounded-xl border border-[#B68D40]/40 bg-[#FAF6EC] px-3.5 py-3 text-xs text-[#6B4F12]">
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-[#F28C28]/40 bg-[#FAF6EC] px-3.5 py-3 text-xs text-[#6B4F12]">
                 <div>
                   <span className="font-semibold">{t.communication.marketingOptInLabel}</span>
                   {prefs.marketingConsentAt && (
@@ -582,12 +589,12 @@ export function NotificationCentre({
                       marketingConsentSource: 'notification_preferences_ui',
                     })
                   }
-                  className="mt-0.5 h-4 w-4 accent-[#0F3D2E]"
+                  className="mt-0.5 h-4 w-4 accent-[#14532D]"
                 />
               </label>
 
-              <div className="flex items-start gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-3 text-[11px] text-[#4F5B54]">
-                <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[#0F3D2E]" />
+              <div className="flex items-start gap-2 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3 text-[11px] text-[#4B5750]">
+                <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[#14532D]" />
                 <span>{t.communication.essentialSecurityNote}</span>
               </div>
             </div>
@@ -595,35 +602,35 @@ export function NotificationCentre({
 
           <div className="space-y-4 lg:col-span-5">
             {/* Email Provider Status */}
-            <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-2">
+            <div className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-2">
               <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#0F3D2E]" />
+                <Mail className="h-4 w-4 text-[#14532D]" />
                 <h4 className="font-display text-sm font-bold text-[#141A17]">
                   Transactional Email Delivery
                 </h4>
               </div>
-              <p className="text-xs leading-relaxed text-[#4F5B54]">
+              <p className="text-xs leading-relaxed text-[#4B5750]">
                 {emailProvider?.message || 'Checking email provider configuration...'}
               </p>
-              <p className="font-mono text-[11px] text-[#0F3D2E]">
+              <p className="font-mono text-[11px] text-[#14532D]">
                 Provider: {emailProvider?.provider ?? 'resend'} · Status:{' '}
                 {emailProvider?.configured ? 'Ready' : 'Pending Server Secret'}
               </p>
             </div>
 
             {/* Browser Push Configuration */}
-            <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 space-y-3">
+            <div className="rounded-2xl border border-[#E2E4DF] bg-white p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <BellRing className="h-4 w-4 text-[#0F3D2E]" />
+                <BellRing className="h-4 w-4 text-[#14532D]" />
                 <h4 className="font-display text-sm font-bold text-[#141A17]">
                   {t.communication.pushTitle}
                 </h4>
               </div>
-              <p className="text-xs leading-relaxed text-[#4F5B54]">
+              <p className="text-xs leading-relaxed text-[#4B5750]">
                 {t.communication.pushDescription}
               </p>
 
-              <div className="rounded-lg bg-[#F7F6F2] p-2.5 text-[11px] text-[#4F5B54]">
+              <div className="rounded-lg bg-[#F7F7F5] p-2.5 text-[11px] text-[#4B5750]">
                 {pushProvider?.message}
               </div>
 
@@ -632,7 +639,7 @@ export function NotificationCentre({
                   type="button"
                   disabled={pushBusy || !pushProvider?.configured}
                   onClick={handleEnableBrowserPush}
-                  className="rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {pushBusy ? 'Configuring...' : t.communication.pushEnableCta}
                 </button>
@@ -649,12 +656,12 @@ export function NotificationCentre({
               </div>
 
               {pushSubs.length > 0 && (
-                <div className="border-t border-[#EFECE6] pt-2.5 space-y-1">
+                <div className="border-t border-[#EFEFEA] pt-2.5 space-y-1">
                   <p className="text-[11px] font-semibold text-[#141A17]">
                     Active Subscriptions ({pushSubs.length})
                   </p>
                   {pushSubs.map((s) => (
-                    <p key={s.id} className="truncate font-mono text-[10px] text-[#4F5B54]">
+                    <p key={s.id} className="truncate font-mono text-[10px] text-[#4B5750]">
                       {s.deviceLabel || 'Web Browser'} · {s.endpoint.slice(0, 48)}...
                     </p>
                   ))}

@@ -79,15 +79,15 @@ export function SlideOutDrawer({
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 38, mass: 0.9 }}
-            className="relative z-10 flex h-full w-[312px] max-w-[88vw] flex-col border-r border-[#E2DFD7] bg-white shadow-2xl focus:outline-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+            className="relative z-10 flex h-full w-[312px] max-w-[88vw] flex-col border-r border-[#E2E4DF] bg-white shadow-2xl focus:outline-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#EFECE6] px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#EFEFEA] px-4 py-3.5">
               <div className="min-w-0 flex-1">{headerContent}</div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={closeLabel}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17] transition-colors hover:border-[#0F3D2E] hover:bg-[#EEF5F1]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] transition-colors hover:border-[#14532D] hover:bg-[#ECF5EF]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -98,7 +98,7 @@ export function SlideOutDrawer({
             </div>
 
             {footerContent && (
-              <div className="border-t border-[#EFECE6] bg-[#F7F6F2]/70 px-4 py-3">
+              <div className="border-t border-[#EFEFEA] bg-[#F7F7F5]/70 px-4 py-3">
                 {footerContent}
               </div>
             )}

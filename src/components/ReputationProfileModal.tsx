@@ -97,12 +97,12 @@ export function ReputationProfileModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-6"
+        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-[#F7F7F5] p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E2DFD7] pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#E2E4DF] pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F3D2E] text-white">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#14532D] text-white">
               {targetType === 'agency' ? (
                 <Building2 className="h-6 w-6" />
               ) : (
@@ -114,7 +114,7 @@ export function ReputationProfileModal({
                 {profile?.displayName ?? t.trust.reputationProfileCta}
               </h3>
               {profile && (
-                <p className="mt-0.5 flex items-center gap-2 text-xs text-[#4F5B54]">
+                <p className="mt-0.5 flex items-center gap-2 text-xs text-[#4B5750]">
                   <Calendar className="h-3.5 w-3.5" />
                   Member since {new Date(profile.memberSince).toLocaleDateString()} ·{' '}
                   <span className="font-mono tabular-nums">{profile.activeListingsCount}</span> active listings
@@ -126,13 +126,13 @@ export function ReputationProfileModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#E2DFD7] bg-white p-1.5 text-[#4F5B54] hover:text-[#141A17]"
+            className="rounded-lg border border-[#E2E4DF] bg-white p-1.5 text-[#4B5750] hover:text-[#141A17]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {loading && <p className="py-8 text-center text-sm text-[#4F5B54]">Loading reputation profile...</p>}
+        {loading && <p className="py-8 text-center text-sm text-[#4B5750]">Loading reputation profile...</p>}
         {error && (
           <p className="mt-4 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
             {error}
@@ -141,7 +141,7 @@ export function ReputationProfileModal({
 
         {profile && (
           <div className="mt-5 space-y-5">
-            <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
+            <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <TrustBadgeBar badges={profile.trustBadges} language={language} />
                 <div className="flex items-center gap-2">
@@ -151,7 +151,7 @@ export function ReputationProfileModal({
                       {profile.averageRating.toFixed(1)} ({profile.reviewsCount})
                     </span>
                   ) : (
-                    <span className="text-xs text-[#4F5B54]">{t.trust.noReviewsYet}</span>
+                    <span className="text-xs text-[#4B5750]">{t.trust.noReviewsYet}</span>
                   )}
                   {onStartMessage && !(targetType === 'owner' && session?.user?.id === targetId) && (
                     <button
@@ -163,7 +163,7 @@ export function ReputationProfileModal({
                         }
                         onStartMessage();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F3D2E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#195843]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0F4224]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       <span>{t.communication.messagesTab}</span>
@@ -181,7 +181,7 @@ export function ReputationProfileModal({
               </div>
 
               {reportMsg && (
-                <p className="mt-3 rounded-lg bg-[#EAF3EF] px-3 py-2 text-xs text-[#0F3D2E]">{reportMsg}</p>
+                <p className="mt-3 rounded-lg bg-[#EAF3EF] px-3 py-2 text-xs text-[#14532D]">{reportMsg}</p>
               )}
 
               {reportOpen && (
@@ -192,7 +192,7 @@ export function ReputationProfileModal({
                   <select
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value as typeof reportReason)}
-                    className="w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs"
                   >
                     <option value="suspicious_seller">Suspicious seller behaviour</option>
                     <option value="fake_agency">Fake or unauthorized agency claim</option>
@@ -205,7 +205,7 @@ export function ReputationProfileModal({
                     value={reportDetails}
                     onChange={(e) => setReportDetails(e.target.value)}
                     placeholder="Provide details (your identity stays strictly private)..."
-                    className="w-full rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs"
                   />
                   <button
                     type="submit"
@@ -218,14 +218,14 @@ export function ReputationProfileModal({
             </div>
 
             {profile.activeListings.length > 0 && (
-              <div className="rounded-xl border border-[#E2DFD7] bg-white p-4">
-                <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#4F5B54]">
-                  <Home className="h-3.5 w-3.5 text-[#0F3D2E]" />
+              <div className="rounded-xl border border-[#E2E4DF] bg-white p-4">
+                <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#4B5750]">
+                  <Home className="h-3.5 w-3.5 text-[#14532D]" />
                   Active Approved Listings ({profile.activeListingsCount})
                 </h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {profile.activeListings.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3 rounded-lg border border-[#E2DFD7] p-2.5">
+                    <div key={item.id} className="flex items-center gap-3 rounded-lg border border-[#E2E4DF] p-2.5">
                       {item.coverUrl ? (
                         <img
                           src={item.coverUrl}
@@ -233,14 +233,14 @@ export function ReputationProfileModal({
                           className="h-14 w-16 shrink-0 rounded-md object-cover"
                         />
                       ) : (
-                        <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-md bg-[#EFECE6] text-xs text-[#4F5B54]">
+                        <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-md bg-[#EFEFEA] text-xs text-[#4B5750]">
                           RENTCAM
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold text-[#141A17]">{item.title}</p>
-                        <p className="text-[11px] text-[#4F5B54]">{item.cityName}</p>
-                        <p className="font-mono text-xs font-bold tabular-nums text-[#0F3D2E]">
+                        <p className="text-[11px] text-[#4B5750]">{item.cityName}</p>
+                        <p className="font-mono text-xs font-bold tabular-nums text-[#14532D]">
                           {formatMinorUnitsMoney(item.priceMinorUnits, item.currency as CurrencyCode, language)}
                         </p>
                       </div>

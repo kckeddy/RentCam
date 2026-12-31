@@ -8,9 +8,13 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Loader2,
   Mail,
 } from 'lucide-react';
+import { RentcamBrand, RovanSignature } from '../../components/brand/RentcamBrand';
+import {
+  RentcamButtonSpinner,
+  RentcamSectionLoader,
+} from '../../components/brand/RentcamLoader';
 import {
   ensureWebSupabaseClient,
   getWebSupabaseClient,
@@ -220,19 +224,22 @@ export function AdminForgotPasswordPage({
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-7">
-        <div className="flex items-center gap-2 text-xs font-medium text-[#0F3D2E]">
-          <Mail className="h-4 w-4" />
+    <div className="mx-auto max-w-md rentcam-fade-up">
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-7 shadow-xs">
+        <div className="mb-5 flex items-center justify-between border-b border-[#EFEFEA] pb-4">
+          <RentcamBrand variant="full" size="sm" subtitle="Administration" />
+        </div>
+        <div className="flex items-center gap-2 text-xs font-medium text-[#14532D]">
+          <Mail className="h-4 w-4 text-[#F28C28]" />
           <span>{copy.badge}</span>
         </div>
         <h2 className="mt-2 font-display text-2xl font-bold text-[#141A17]">
           {copy.title}
         </h2>
-        <p className="mt-1.5 text-sm text-[#4F5B54]">{copy.subtitle}</p>
+        <p className="mt-1.5 text-sm text-[#4B5750]">{copy.subtitle}</p>
 
         {!supabaseState.checking && !supabaseState.configured && (
-          <div className="mt-5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] p-4 text-xs leading-relaxed text-[#4F5B54]">
+          <div className="mt-5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs leading-relaxed text-[#4B5750]">
             <p className="font-semibold text-[#141A17]">{copy.configMissingTitle}</p>
             <p className="mt-1">{copy.configMissingBody}</p>
           </div>
@@ -242,7 +249,7 @@ export function AdminForgotPasswordPage({
           <div
             role="status"
             data-testid="admin-forgot-success"
-            className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#0F3D2E]/25 bg-[#EEF5F1] p-4 text-xs leading-relaxed text-[#0F3D2E]"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#14532D]/25 bg-[#ECF5EF] p-4 text-xs leading-relaxed text-[#14532D]"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{successMsg}</span>
@@ -250,7 +257,7 @@ export function AdminForgotPasswordPage({
         )}
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-          <label className="block text-xs font-medium text-[#4F5B54]">
+          <label className="block text-xs font-medium text-[#4B5750]">
             {copy.emailLabel}
             <input
               type="email"
@@ -265,10 +272,10 @@ export function AdminForgotPasswordPage({
               }}
               onBlur={() => setTouched(true)}
               placeholder={copy.emailPlaceholder}
-              className={`mt-1.5 w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
+              className={`mt-1.5 w-full rounded-lg border bg-[#F7F7F5] px-3.5 py-2.5 text-sm text-[#141A17] focus:outline-none ${
                 showEmailError
                   ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                  : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                  : 'border-[#E2E4DF] focus:border-[#14532D]'
               }`}
             />
             {showEmailError && (
@@ -292,15 +299,16 @@ export function AdminForgotPasswordPage({
             type="submit"
             data-testid="admin-forgot-password-submit"
             disabled={submitting || !validation.isValid}
-            className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
           >
-            {submitting ? copy.submitting : copy.submit}
+            {submitting && <RentcamButtonSpinner size="sm" tone="light" />}
+            <span>{submitting ? copy.submitting : copy.submit}</span>
           </button>
         </form>
 
-        <p className="mt-4 text-[11px] leading-relaxed text-[#4F5B54]">{copy.note}</p>
+        <p className="mt-4 text-[11px] leading-relaxed text-[#4B5750]">{copy.note}</p>
 
-        <div className="mt-5 border-t border-[#EFECE6] pt-4">
+        <div className="mt-5 border-t border-[#EFEFEA] pt-4">
           <a
             href={signInHref}
             onClick={(e) => {
@@ -310,12 +318,15 @@ export function AdminForgotPasswordPage({
               e.preventDefault();
               onBackToSignIn();
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F3D2E] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14532D] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{copy.back}</span>
           </a>
         </div>
+      </div>
+      <div className="mt-5 flex justify-center">
+        <RovanSignature tone="light" size="xs" />
       </div>
     </div>
   );
@@ -610,20 +621,20 @@ export function AdminResetPasswordPage({
     (touched.confirmPassword || confirmPassword.length > 0);
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-xl border border-[#E2DFD7] bg-white p-7">
-        <div className="flex items-center gap-2 text-xs font-medium text-[#0F3D2E]">
-          <KeyRound className="h-4 w-4" />
+    <div className="mx-auto max-w-md rentcam-fade-up">
+      <div className="rounded-2xl border border-[#E2E4DF] bg-white p-7 shadow-xs">
+        <div className="mb-5 flex items-center justify-between border-b border-[#EFEFEA] pb-4">
+          <RentcamBrand variant="full" size="sm" subtitle="Administration" />
+        </div>
+        <div className="flex items-center gap-2 text-xs font-medium text-[#14532D]">
+          <KeyRound className="h-4 w-4 text-[#F28C28]" />
           <span>{copy.badge}</span>
         </div>
 
         {recoveryState === 'checking' && (
-          <div className="mt-6 flex flex-col items-center py-6 text-center" role="status">
-            <Loader2 className="h-7 w-7 animate-spin text-[#0F3D2E]" />
-            <h2 className="mt-4 font-display text-lg font-bold text-[#141A17]">
-              {copy.checkingTitle}
-            </h2>
-            <p className="mt-1.5 text-xs text-[#4F5B54]">{copy.checkingBody}</p>
+          <div className="mt-4 py-4 text-center">
+            <RentcamSectionLoader label={copy.checkingTitle} compact />
+            <p className="mt-1 text-xs text-[#4B5750]">{copy.checkingBody}</p>
           </div>
         )}
 
@@ -650,7 +661,7 @@ export function AdminResetPasswordPage({
                   e.preventDefault();
                   onOpenForgotPassword();
                 }}
-                className="inline-flex w-full items-center justify-center rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843]"
+                className="inline-flex w-full items-center justify-center rounded-lg bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F4224]"
               >
                 {copy.requestNewLink}
               </a>
@@ -663,7 +674,7 @@ export function AdminResetPasswordPage({
                   e.preventDefault();
                   onBackToSignIn();
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-4 py-2.5 text-xs font-semibold text-[#141A17] hover:bg-[#EFECE6]"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-4 py-2.5 text-xs font-semibold text-[#141A17] hover:bg-[#EFEFEA]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>{copy.backToSignIn}</span>
@@ -677,7 +688,7 @@ export function AdminResetPasswordPage({
             <h2 className="font-display text-2xl font-bold text-[#141A17]">
               {copy.successTitle}
             </h2>
-            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#0F3D2E]/25 bg-[#EEF5F1] p-4 text-xs leading-relaxed text-[#0F3D2E]">
+            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#14532D]/25 bg-[#ECF5EF] p-4 text-xs leading-relaxed text-[#14532D]">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{copy.successBody}</span>
             </div>
@@ -690,7 +701,7 @@ export function AdminResetPasswordPage({
                 }
                 onResetComplete(copy.signInNotice);
               }}
-              className="mt-6 w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843]"
+              className="mt-6 w-full rounded-lg bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F4224]"
             >
               {copy.goToSignInNow}
             </button>
@@ -702,10 +713,10 @@ export function AdminResetPasswordPage({
             <h2 className="mt-2 font-display text-2xl font-bold text-[#141A17]">
               {copy.title}
             </h2>
-            <p className="mt-1.5 text-sm text-[#4F5B54]">{copy.subtitle}</p>
+            <p className="mt-1.5 text-sm text-[#4B5750]">{copy.subtitle}</p>
 
             <form onSubmit={handleResetSubmit} noValidate className="mt-6 space-y-4">
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 {copy.newPasswordLabel}
                 <div className="relative mt-1.5">
                   <input
@@ -719,17 +730,17 @@ export function AdminResetPasswordPage({
                       setSubmitError(null);
                     }}
                     onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
-                    className={`w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 pr-10 text-sm text-[#141A17] focus:outline-none ${
+                    className={`w-full rounded-lg border bg-[#F7F7F5] px-3.5 py-2.5 pr-10 text-sm text-[#141A17] focus:outline-none ${
                       showPasswordError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? copy.hideLabel : copy.showLabel}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-[#4F5B54] hover:text-[#141A17]"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-[#4B5750] hover:text-[#141A17]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -745,7 +756,7 @@ export function AdminResetPasswordPage({
                 )}
               </label>
 
-              <label className="block text-xs font-medium text-[#4F5B54]">
+              <label className="block text-xs font-medium text-[#4B5750]">
                 {copy.confirmPasswordLabel}
                 <div className="relative mt-1.5">
                   <input
@@ -759,17 +770,17 @@ export function AdminResetPasswordPage({
                       setSubmitError(null);
                     }}
                     onBlur={() => setTouched((prev) => ({ ...prev, confirmPassword: true }))}
-                    className={`w-full rounded-lg border bg-[#F7F6F2] px-3.5 py-2.5 pr-10 text-sm text-[#141A17] focus:outline-none ${
+                    className={`w-full rounded-lg border bg-[#F7F7F5] px-3.5 py-2.5 pr-10 text-sm text-[#141A17] focus:outline-none ${
                       showConfirmError
                         ? 'border-[#B91C1C] focus:border-[#B91C1C]'
-                        : 'border-[#E2DFD7] focus:border-[#0F3D2E]'
+                        : 'border-[#E2E4DF] focus:border-[#14532D]'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((v) => !v)}
                     aria-label={showConfirmPassword ? copy.hideLabel : copy.showLabel}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-[#4F5B54] hover:text-[#141A17]"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-[#4B5750] hover:text-[#141A17]"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -785,7 +796,7 @@ export function AdminResetPasswordPage({
                 )}
               </label>
 
-              <ul className="space-y-1.5 rounded-lg border border-[#EFECE6] bg-[#F7F6F2] p-3 text-[11px]">
+              <ul className="space-y-1.5 rounded-lg border border-[#EFEFEA] bg-[#F7F7F5] p-3 text-[11px]">
                 {[
                   { ok: validation.passwordChecks.minLength, label: copy.checkLength },
                   { ok: validation.passwordChecks.hasUppercase, label: copy.checkUppercase },
@@ -795,11 +806,11 @@ export function AdminResetPasswordPage({
                   <li
                     key={rule.label}
                     className={`flex items-center gap-2 ${
-                      rule.ok ? 'font-medium text-[#0F3D2E]' : 'text-[#4F5B54]'
+                      rule.ok ? 'font-medium text-[#14532D]' : 'text-[#4B5750]'
                     }`}
                   >
                     {rule.ok ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0F3D2E]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
                     ) : (
                       <Circle className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
                     )}
@@ -822,13 +833,17 @@ export function AdminResetPasswordPage({
                 type="submit"
                 data-testid="admin-reset-password-submit"
                 disabled={submitting || !validation.isValid}
-                className="w-full rounded-lg bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#195843] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
               >
-                {submitting ? copy.submitting : copy.submit}
+                {submitting && <RentcamButtonSpinner size="sm" tone="light" />}
+                <span>{submitting ? copy.submitting : copy.submit}</span>
               </button>
             </form>
           </>
         )}
+      </div>
+      <div className="mt-5 flex justify-center">
+        <RovanSignature tone="light" size="xs" />
       </div>
     </div>
   );

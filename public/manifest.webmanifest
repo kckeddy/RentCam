@@ -1,0 +1,23 @@
+{
+  "name": "RENTCAM — Find Your Place. Feel at Home.",
+  "short_name": "RENTCAM",
+  "description": "Real estate and accommodation marketplace for Cameroon — verified rentals, homes for sale, land, commercial spaces, and guesthouses. Powered by ROVAN.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#14532D",
+  "icons": [
+    {
+      "src": "/brand/rentcam-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/rentcam-symbol.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

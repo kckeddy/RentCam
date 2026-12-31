@@ -11,6 +11,8 @@ import { MarketplacePortal, type PortalNavigationRequest } from './components/Ma
 import { PublicAccountModal } from './components/PublicAccountModal';
 import { PublicBottomNav } from './components/navigation/PublicBottomNav';
 import { PublicSidebarDrawer } from './components/navigation/PublicSidebarDrawer';
+import { RentcamBrand, RovanSignature } from './components/brand/RentcamBrand';
+import { RentcamStartupScreen } from './components/brand/RentcamStartupScreen';
 import { getTranslations } from '../shared/i18n/translations';
 import {
   parsePublicLocation,
@@ -39,13 +41,16 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="mx-auto my-12 max-w-lg rounded-xl border border-[#E2DFD7] bg-white p-8 text-sm text-[#141A17]">
+        <div className="mx-auto my-12 max-w-lg rounded-2xl border border-[#E2E4DF] bg-white p-8 text-sm text-[#141A17] shadow-sm rentcam-fade-up">
+          <div className="mb-5">
+            <RentcamBrand variant="full" size="sm" />
+          </div>
           <h1 className="font-display text-xl font-bold">Unexpected Interface Error</h1>
-          <p className="mt-2 text-[#4F5B54]">{this.state.message}</p>
+          <p className="mt-2 text-[#4B5750]">{this.state.message}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-4 rounded-lg bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white"
+            className="mt-5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] rentcam-press"
           >
             Reload Application
           </button>
@@ -79,7 +84,18 @@ export default function App() {
   const [recentBellNotifs, setRecentBellNotifs] = useState<NotificationRecord[]>([]);
   const [portalNavRequest, setPortalNavRequest] = useState<PortalNavigationRequest | null>(null);
   const [currentRoute, setCurrentRoute] = useState<ParsedPublicRoute>(initialRoute);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [startupReady, setStartupReady] = useState(false);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupDone, setStartupDone] = useState(false);
   const skipNextPushRef = useRef(false);
+  const pendingListRedirectRef = useRef(pendingListRedirect);
+  const initStartedRef = useRef(false);
+  const handleStartupExited = useCallback(() => setStartupDone(true), []);
+
+  useEffect(() => {
+    pendingListRedirectRef.current = pendingListRedirect;
+  }, [pendingListRedirect]);
 
   const t = getTranslations(language);
 
@@ -142,28 +158,62 @@ export default function App() {
     }
   }, []);
 
+  const runStartupInitialization = useCallback(async () => {
+    setStartupError(null);
+    setStartupReady(false);
+    setAuthChecking(true);
+    let timeoutId: number | undefined;
+    try {
+      await Promise.race([
+        refreshSessionState(),
+        new Promise<never>((_resolve, reject) => {
+          timeoutId = window.setTimeout(
+            () => reject(new Error('Startup took too long. Please check your connection and retry.')),
+            12000,
+          );
+        }),
+      ]);
+      setStartupReady(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error while connecting to RENTCAM.';
+      setStartupError(msg);
+      setStartupReady(false);
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      setAuthChecking(false);
+    }
+  }, [refreshSessionState]);
+
   useEffect(() => {
     let active = true;
     let unsubscribeAuth: (() => void) | null = null;
 
-    const bindAuth = async () => {
-      await refreshSessionState();
-      if (!active) return;
+    const attachAuthListener = () => {
+      if (unsubscribeAuth) return;
       const client = getWebSupabaseClient();
       if (!client) return;
       const { data: sub } = client.auth.onAuthStateChange((_ev, nextSession) => {
         refreshSessionState();
-        if (nextSession && pendingListRedirect) {
+        if (nextSession && pendingListRedirectRef.current) {
           setAccountModalOpen(false);
         }
       });
       unsubscribeAuth = () => sub.subscription.unsubscribe();
     };
 
-    void bindAuth();
+    const boot = async () => {
+      if (!initStartedRef.current) {
+        initStartedRef.current = true;
+        await runStartupInitialization();
+      }
+      if (!active) return;
+      attachAuthListener();
+    };
+
+    void boot();
     const unsubscribeClient = subscribeWebSupabaseChange(() => {
-      if (!unsubscribeAuth && getWebSupabaseClient()) {
-        void bindAuth();
+      if (active && getWebSupabaseClient()) {
+        attachAuthListener();
       }
     });
 
@@ -172,7 +222,7 @@ export default function App() {
       unsubscribeClient();
       unsubscribeAuth?.();
     };
-  }, [pendingListRedirect, refreshSessionState]);
+  }, [refreshSessionState, runStartupInitialization]);
 
   const loadHeaderUnreadCounts = useCallback(async () => {
     if (!session?.access_token) {
@@ -504,17 +554,26 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-[#F7F6F2] text-[#141A17]">
+        {!startupDone && (
+          <RentcamStartupScreen
+            isReady={startupReady}
+            error={startupError}
+            language={language}
+            onRetry={() => void runStartupInitialization()}
+            onExited={handleStartupExited}
+          />
+        )}
+        <div className="min-h-screen bg-[#F7F7F5] text-[#141A17] rentcam-fade-in">
           {/* Strict Public Marketplace Top Bar — zero admin routes or internal tooling */}
-          <header className="sticky top-0 z-30 border-b border-[#E2DFD7] bg-white/95 backdrop-blur-md">
-            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-6 sm:py-4">
-              <div className="flex items-center gap-2.5 sm:gap-3">
+          <header className="sticky top-0 z-30 border-b border-[#E2E4DF] bg-white/95 backdrop-blur-md">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
+              <div className="flex items-center gap-2.5 sm:gap-3.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
                   aria-label={t.nav.openMenu}
                   aria-expanded={drawerOpen}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-[#141A17] transition-colors hover:border-[#0F3D2E] hover:bg-[#EEF5F1]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
@@ -524,9 +583,11 @@ export default function App() {
                     e.preventDefault();
                     navigatePortal({ view: 'home' });
                   }}
-                  className="font-display text-lg font-bold tracking-tight text-[#0F3D2E] whitespace-nowrap shrink-0"
+                  aria-label="RENTCAM Home"
+                  className="inline-flex shrink-0 items-center rounded-lg py-1 rentcam-press"
                 >
-                  RENTCAM
+                  <RentcamBrand variant="symbol" size="sm" className="sm:hidden" priority />
+                  <RentcamBrand variant="full" size="md" className="hidden sm:inline-flex" priority />
                 </a>
               </div>
 
@@ -534,72 +595,87 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigatePortal({ view: 'home' })}
-                  className={`whitespace-nowrap shrink-0 text-sm transition-colors ${
+                  className={`relative whitespace-nowrap shrink-0 py-1.5 text-sm transition-colors duration-150 ${
                     currentRoute.view === 'home'
-                      ? 'font-bold text-[#0F3D2E]'
-                      : 'font-medium text-[#4F5B54] hover:text-[#0F3D2E]'
+                      ? 'font-bold text-[#14532D]'
+                      : 'font-medium text-[#4B5750] hover:text-[#14532D]'
                   }`}
                 >
                   {t.nav.home}
+                  {currentRoute.view === 'home' && (
+                    <span aria-hidden="true" className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#F28C28]" />
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigatePortal({ view: 'explore' })}
-                  className={`whitespace-nowrap shrink-0 text-sm transition-colors ${
+                  className={`relative whitespace-nowrap shrink-0 py-1.5 text-sm transition-colors duration-150 ${
                     currentRoute.view === 'explore'
-                      ? 'font-bold text-[#0F3D2E]'
-                      : 'font-medium text-[#4F5B54] hover:text-[#0F3D2E]'
+                      ? 'font-bold text-[#14532D]'
+                      : 'font-medium text-[#4B5750] hover:text-[#14532D]'
                   }`}
                 >
                   {t.nav.explore}
+                  {currentRoute.view === 'explore' && (
+                    <span aria-hidden="true" className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#F28C28]" />
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigatePortal({ view: 'guesthouses' })}
-                  className={`whitespace-nowrap shrink-0 text-sm transition-colors ${
+                  className={`relative whitespace-nowrap shrink-0 py-1.5 text-sm transition-colors duration-150 ${
                     currentRoute.view === 'guesthouses'
-                      ? 'font-bold text-[#0F3D2E]'
-                      : 'font-medium text-[#4F5B54] hover:text-[#0F3D2E]'
+                      ? 'font-bold text-[#14532D]'
+                      : 'font-medium text-[#4B5750] hover:text-[#14532D]'
                   }`}
                 >
                   {t.hospitality.discoveryTab}
+                  {currentRoute.view === 'guesthouses' && (
+                    <span aria-hidden="true" className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#F28C28]" />
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigatePortal({ view: 'messages' })}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-sm transition-colors ${
+                  className={`relative inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1.5 text-sm transition-colors duration-150 ${
                     currentRoute.view === 'messages'
-                      ? 'font-bold text-[#0F3D2E]'
-                      : 'font-medium text-[#4F5B54] hover:text-[#0F3D2E]'
+                      ? 'font-bold text-[#14532D]'
+                      : 'font-medium text-[#4B5750] hover:text-[#14532D]'
                   }`}
                 >
                   <span>{t.communication.messagesTab}</span>
                   {unreadMessages > 0 && (
-                    <span className="rounded bg-[#B91C1C] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-white">
+                    <span className="rounded bg-[#F28C28] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-[#141A17]">
                       {unreadMessages > 99 ? '99+' : unreadMessages}
                     </span>
+                  )}
+                  {currentRoute.view === 'messages' && (
+                    <span aria-hidden="true" className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#F28C28]" />
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigatePortal({ view: 'support' })}
-                  className={`whitespace-nowrap shrink-0 text-sm transition-colors ${
+                  className={`relative whitespace-nowrap shrink-0 py-1.5 text-sm transition-colors duration-150 ${
                     currentRoute.view === 'support'
-                      ? 'font-bold text-[#0F3D2E]'
-                      : 'font-medium text-[#4F5B54] hover:text-[#0F3D2E]'
+                      ? 'font-bold text-[#14532D]'
+                      : 'font-medium text-[#4B5750] hover:text-[#14532D]'
                   }`}
                 >
                   {t.communication.supportTab}
+                  {currentRoute.view === 'support' && (
+                    <span aria-hidden="true" className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#F28C28]" />
+                  )}
                 </button>
               </nav>
 
               <div className="relative flex shrink-0 items-center gap-2.5">
-                <div className="flex items-center gap-1 rounded-lg bg-[#EFECE6] p-1">
+                <div className="flex items-center gap-1 rounded-lg bg-[#EFEFEA] p-1">
                   <button
                     type="button"
                     onClick={() => setLanguage('en')}
                     className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'en' ? 'bg-white text-[#141A17]' : 'text-[#4F5B54]'
+                      language === 'en' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
                     }`}
                   >
                     EN
@@ -608,7 +684,7 @@ export default function App() {
                     type="button"
                     onClick={() => setLanguage('fr')}
                     className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'fr' ? 'bg-white text-[#141A17]' : 'text-[#4F5B54]'
+                      language === 'fr' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
                     }`}
                   >
                     FR
@@ -626,19 +702,19 @@ export default function App() {
                     loadHeaderUnreadCounts();
                   }}
                   aria-label={t.communication.notificationsTab}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2DFD7] bg-white text-[#141A17] hover:border-[#0F3D2E]"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E4DF] bg-white text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
                 >
-                  <Bell className="h-4 w-4 text-[#0F3D2E]" />
+                  <Bell className="h-4 w-4 text-[#14532D]" />
                   {unreadNotifications > 0 && (
-                    <span className="absolute -right-1 -top-1 min-w-[18px] rounded-md bg-[#B91C1C] px-1 text-center font-mono text-[10px] font-bold leading-4 tabular-nums text-white">
+                    <span className="absolute -right-1 -top-1 min-w-[18px] rounded-md bg-[#F28C28] px-1 text-center font-mono text-[10px] font-bold leading-4 tabular-nums text-[#141A17] shadow-xs">
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
                     </span>
                   )}
                 </button>
 
                 {bellOpen && session && (
-                  <div className="absolute right-0 top-11 z-50 w-80 max-w-[90vw] rounded-xl border border-[#E2DFD7] bg-white p-3 shadow-lg">
-                    <div className="flex items-center justify-between border-b border-[#EFECE6] pb-2">
+                  <div className="absolute right-0 top-12 z-50 w-80 max-w-[90vw] rounded-2xl border border-[#E2E4DF] bg-white p-3.5 shadow-xl rentcam-dropdown-in">
+                    <div className="flex items-center justify-between border-b border-[#EFEFEA] pb-2">
                       <span className="font-display text-xs font-bold text-[#141A17]">
                         {t.communication.notificationCentreTitle} ({unreadNotifications})
                       </span>
@@ -646,7 +722,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={handleMarkAllBellRead}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F3D2E] hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14532D] hover:underline"
                         >
                           <CheckCheck className="h-3 w-3" />
                           <span>{t.communication.markAllRead}</span>
@@ -654,9 +730,9 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="mt-2 max-h-64 divide-y divide-[#EFECE6] overflow-y-auto">
+                    <div className="mt-2 max-h-64 divide-y divide-[#EFEFEA] overflow-y-auto">
                       {recentBellNotifs.length === 0 ? (
-                        <p className="py-5 text-center text-xs text-[#4F5B54]">
+                        <p className="py-5 text-center text-xs text-[#4B5750]">
                           {t.communication.noNotifications}
                         </p>
                       ) : (
@@ -674,15 +750,15 @@ export default function App() {
                                 }
                               navigateBellActionUrl(n.actionUrl);
                             }}
-                            className={`block w-full py-2 text-left transition-colors hover:bg-[#F7F6F2] ${
+                            className={`block w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-[#F7F7F5] ${
                               n.isRead ? 'opacity-80' : 'font-semibold'
                             }`}
                           >
                             <p className="line-clamp-1 text-xs text-[#141A17]">
-                              {!n.isRead && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#0F3D2E]" />}
+                              {!n.isRead && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#F28C28]" />}
                               {language === 'fr' ? n.titleFr : n.titleEn}
                             </p>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] font-normal text-[#4F5B54]">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] font-normal text-[#4B5750]">
                               {language === 'fr' ? n.bodyFr : n.bodyEn}
                             </p>
                           </button>
@@ -690,7 +766,7 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#EFECE6] pt-2 text-[11px] font-semibold text-[#0F3D2E]">
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#EFEFEA] pt-2 text-[11px] font-semibold text-[#14532D]">
                       <button
                         type="button"
                         onClick={() => navigatePortal({ view: 'notifications' })}
@@ -726,13 +802,19 @@ export default function App() {
                     setAccountModalSection('profile');
                     setAccountModalOpen(true);
                   }}
-                  className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#195843]"
+                  className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] rentcam-press"
                 >
                   <User className="h-3.5 w-3.5" />
                   <span>{accountLabel}</span>
                 </button>
               </div>
             </div>
+            {authChecking && (
+              <div
+                aria-hidden="true"
+                className="rentcam-loading-hairline w-full"
+              />
+            )}
           </header>
 
           <main id="top" className="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-10">
@@ -756,10 +838,14 @@ export default function App() {
             />
           </main>
 
-          <footer className="mt-10 border-t border-[#E2DFD7] bg-white pb-24 md:mt-16 md:pb-5">
-            <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs text-[#4F5B54]">
-              <span>RENTCAM · Cameroon Real Estate & Accommodation Marketplace</span>
-              <span>Sales, Rentals, Land & Commercial · English / Francais · XAF</span>
+          <footer className="mt-10 border-t border-[#E2E4DF] bg-white pb-24 md:mt-16 md:pb-6">
+            <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-5 px-6 py-7 text-xs text-[#4B5750] md:flex-row md:items-center">
+              <div className="flex flex-wrap items-center gap-4">
+                <RentcamBrand variant="tagline" size="sm" tagline={t.brand.tagline} />
+                <span className="hidden h-7 w-px bg-[#E2E4DF] md:inline-block" aria-hidden="true" />
+                <span className="text-[#4B5750]">Sales, Rentals, Land &amp; Commercial · English / Français · XAF</span>
+              </div>
+              <RovanSignature tone="light" size="xs" />
             </div>
           </footer>
 

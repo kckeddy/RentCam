@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 80" width="310" height="80" fill="none" role="img" aria-label="RENTCAM compact logo">
+  <g transform="translate(4, 4) scale(0.60)">
+    <path d="M19 66C19 90.5 39.5 107 64 107C84.5 107 101 94.5 105.5 76" stroke="#F28C28" stroke-width="6.5" stroke-linecap="round" />
+    <path d="M22 50L60 18L98 50" stroke="#14532D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M32 49V64.5C32 80.5 46.5 91.5 60 101.5C73.5 91.5 88 80.5 88 64.5V49L60 25.5L32 49Z" fill="#14532D" />
+    <rect x="47.5" y="49" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="62" y="49" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="47.5" y="63.5" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <rect x="62" y="63.5" width="10.5" height="10.5" rx="2.2" fill="#F28C28" />
+    <circle cx="60" cy="83.5" r="3.4" fill="#FFFFFF" />
+  </g>
+  <text
+    x="84"
+    y="54"
+    font-family="'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
+    font-size="42"
+    font-weight="800"
+    letter-spacing="-1.4"
+  >
+    <tspan fill="#14532D">RENT</tspan><tspan fill="#F28C28">CAM</tspan>
+  </text>
+</svg>
