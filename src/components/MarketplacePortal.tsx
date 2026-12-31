@@ -468,14 +468,18 @@ export function MarketplacePortal({
   const loadHome = useCallback(async () => {
     setLoading(true);
     try {
-      const [featRes, recRes, nearRes, geoRecRes] = await Promise.all([
-        fetch('/api/marketplace/properties?featuredOnly=true&pageSize=6&sort=newest').then((r) =>
-          r.json(),
+      const [featHttp, recHttp, nearHttp, geoRecRes] = await Promise.all([
+        fetch('/api/marketplace/properties?featuredOnly=true&pageSize=6&sort=newest').then(
+          async (r) => ({ ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) }),
         ),
-        fetch('/api/marketplace/properties?pageSize=6&sort=newest').then((r) => r.json()),
+        fetch('/api/marketplace/properties?pageSize=6&sort=newest').then(async (r) => ({
+          ok: r.ok,
+          status: r.status,
+          body: await r.json().catch(() => ({})),
+        })),
         fetch(
           `/api/marketplace/properties?citySlug=${encodeURIComponent(selectedCitySlug)}&pageSize=6`,
-        ).then((r) => r.json()),
+        ).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) })),
         fetch(
           `/api/marketplace/recommendations?citySlug=${encodeURIComponent(selectedCitySlug)}&regionCode=${encodeURIComponent(selectedRegionCode)}`,
         )
@@ -486,9 +490,26 @@ export function MarketplacePortal({
           landInRegion?: PropertyListing[];
         }>,
       ]);
-      setFeatured(featRes.items ?? []);
-      setRecentListings(recRes.items ?? []);
-      setNearSelected(nearRes.items ?? []);
+      const featItems: PropertyListing[] = featHttp.ok ? (featHttp.body.items ?? []) : [];
+      const recItems: PropertyListing[] = recHttp.ok ? (recHttp.body.items ?? []) : [];
+      const nearItems: PropertyListing[] = nearHttp.ok ? (nearHttp.body.items ?? []) : [];
+      setFeatured(featItems);
+      setRecentListings(recItems);
+      setNearSelected(nearItems);
+      if (import.meta.env.DEV) {
+        console.info('[RENTCAM:DEV:PUBLIC_UI]', {
+          view: 'home',
+          featuredStatus: featHttp.status,
+          featuredCount: featItems.length,
+          recentStatus: recHttp.status,
+          recentCount: recItems.length,
+          recentIds: recItems.map((i) => i.id),
+          nearStatus: nearHttp.status,
+          nearCity: selectedCitySlug,
+          nearCount: nearItems.length,
+          nearIds: nearItems.map((i) => i.id),
+        });
+      }
       setGeoRecommendations({
         guesthousesNearDestination: geoRecRes.guesthousesNearDestination ?? [],
         commercialBusinessHubs: geoRecRes.commercialBusinessHubs ?? [],
@@ -611,15 +632,36 @@ export function MarketplacePortal({
     mapParams.set('zoom', String(mapZoomRef.current));
 
     try {
-      const [listRes, mapRes] = await Promise.all([
-        fetch(`/api/marketplace/properties?${listParams.toString()}`).then((r) => r.json()),
-        fetch(`/api/marketplace/map?${mapParams.toString()}`).then((r) => r.json()),
+      const [listHttp, mapHttp] = await Promise.all([
+        fetch(`/api/marketplace/properties?${listParams.toString()}`).then(async (r) => ({
+          ok: r.ok,
+          status: r.status,
+          body: await r.json().catch(() => ({})),
+        })),
+        fetch(`/api/marketplace/map?${mapParams.toString()}`).then(async (r) => ({
+          ok: r.ok,
+          status: r.status,
+          body: await r.json().catch(() => ({})),
+        })),
       ]);
-      setExploreItems(listRes.items ?? []);
-      setExploreTotal(listRes.total ?? 0);
-      setExplorePages(listRes.totalPages ?? 1);
-      setMapItems(mapRes.items ?? []);
-      setMapMissingCoordsCount(mapRes.missingCoordinatesCount ?? 0);
+      const items: PropertyListing[] = listHttp.ok ? (listHttp.body.items ?? []) : [];
+      setExploreItems(items);
+      setExploreTotal(listHttp.ok ? (listHttp.body.total ?? 0) : 0);
+      setExplorePages(listHttp.ok ? (listHttp.body.totalPages ?? 1) : 1);
+      setMapItems(mapHttp.ok ? (mapHttp.body.items ?? []) : []);
+      setMapMissingCoordsCount(mapHttp.ok ? (mapHttp.body.missingCoordinatesCount ?? 0) : 0);
+      if (import.meta.env.DEV) {
+        console.info('[RENTCAM:DEV:PUBLIC_UI]', {
+          view: 'explore',
+          listStatus: listHttp.status,
+          mapStatus: mapHttp.status,
+          appliedFilters: Object.fromEntries(listParams.entries()),
+          returnedCount: items.length,
+          propertyIds: items.map((i) => i.id),
+          mapPinCount: mapHttp.ok ? (mapHttp.body.items?.length ?? 0) : 0,
+          missingCoordsCount: mapHttp.ok ? (mapHttp.body.missingCoordinatesCount ?? 0) : 0,
+        });
+      }
     } finally {
       setLoading(false);
     }

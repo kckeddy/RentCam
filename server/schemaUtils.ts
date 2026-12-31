@@ -13,8 +13,55 @@ export function isMissingSchemaTableError(err: unknown): boolean {
     .filter((v): v is string => typeof v === 'string')
     .join(' ');
 
+  if (code === '42703' || code === 'PGRST204') return false;
   if (code === 'PGRST205' || code === '42P01') return true;
+  if (/could not find the .* column|column .* does not exist/i.test(text)) return false;
   return /could not find the table|schema cache|relation .* does not exist/i.test(text);
+}
+
+export const EXTENDED_LOCATION_COLUMNS = ['division', 'subdivision', 'street_name'] as const;
+
+export function isMissingSchemaColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+  const code = typeof record.code === 'string' ? record.code : '';
+  const text = [record.message, record.details, record.hint]
+    .filter((v): v is string => typeof v === 'string')
+    .join(' ');
+
+  if (code === '42703' || code === 'PGRST204') return true;
+  return /could not find the .* column|column .* does not exist/i.test(text);
+}
+
+export function stripExtendedLocationColumns<T extends Record<string, unknown>>(obj: T): T {
+  const next: Record<string, unknown> = { ...obj };
+  for (const col of EXTENDED_LOCATION_COLUMNS) {
+    delete next[col];
+  }
+  return next as T;
+}
+
+export type OptionalSchemaFeatureKey = 'properties_location_0023' | 'property_locations_0023';
+
+const MISSING_FEATURE_TTL_MS = 5 * 60 * 1000;
+const missingSchemaFeatures = new Map<OptionalSchemaFeatureKey, number>();
+
+export function isSchemaFeatureAvailable(key: OptionalSchemaFeatureKey, now = Date.now()): boolean {
+  const markedAt = missingSchemaFeatures.get(key);
+  if (markedAt === undefined) return true;
+  if (now - markedAt >= MISSING_FEATURE_TTL_MS) {
+    missingSchemaFeatures.delete(key);
+    return true;
+  }
+  return false;
+}
+
+export function markSchemaFeatureMissing(key: OptionalSchemaFeatureKey, now = Date.now()): void {
+  missingSchemaFeatures.set(key, now);
+}
+
+export function resetSchemaFeatureCache(): void {
+  missingSchemaFeatures.clear();
 }
 
 /**

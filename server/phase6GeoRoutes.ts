@@ -43,11 +43,20 @@ import {
   propertySearchQuerySchema,
 } from '../shared/validation/marketplace';
 import {
+  executePropertyQueryWithExtendedFallback,
+  getPropertySelectQuery,
   mapSupabasePropertyRow,
   PROPERTY_SELECT_QUERY,
   resolvePropertySignedMedia,
 } from './marketplaceRoutes';
-import { FRIENDLY_SCHEMA_PENDING_MESSAGE, isMissingSchemaTableError } from './schemaUtils';
+import {
+  FRIENDLY_SCHEMA_PENDING_MESSAGE,
+  isMissingSchemaColumnError,
+  isMissingSchemaTableError,
+  isSchemaFeatureAvailable,
+  markSchemaFeatureMissing,
+  stripExtendedLocationColumns,
+} from './schemaUtils';
 
 interface AuthRequest extends Request {
   authUserId?: string;
@@ -278,32 +287,45 @@ export function createPhase6GeoRouter({
     if (serviceClient) {
       try {
         const searchTerm = (parsedQuery.neighbourhood ?? q.split(',')[0] ?? q).replace(/[%_]/g, '').trim();
+        const fetchAutocompleteLocs = async () => {
+          const runQuery = (useExtended: boolean) => {
+            const selectCols = useExtended
+              ? 'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug, name_en, regions(code))'
+              : 'neighbourhood_name, slug, latitude, longitude, cities(slug, name_en, regions(code))';
+            return searchTerm.length >= 1
+              ? serviceClient
+                  .from('property_locations')
+                  .select(selectCols)
+                  .eq('is_active', true)
+                  .ilike('neighbourhood_name', `%${searchTerm}%`)
+                  .limit(20)
+              : serviceClient
+                  .from('property_locations')
+                  .select(selectCols)
+                  .eq('is_active', true)
+                  .eq('is_popular', true)
+                  .limit(14);
+          };
+          const tryExtended = isSchemaFeatureAvailable('property_locations_0023');
+          const first = await runQuery(tryExtended);
+          if (tryExtended && first.error && isMissingSchemaColumnError(first.error)) {
+            markSchemaFeatureMissing('property_locations_0023');
+            return await runQuery(false);
+          }
+          return first;
+        };
+
         const [{ data: dbCities }, { data: dbLocs }] = await Promise.all([
           serviceClient
             .from('cities')
             .select('slug, name_en, name_fr, regions(code, name_en)')
             .eq('is_active', true)
             .limit(40),
-          searchTerm.length >= 1
-            ? serviceClient
-                .from('property_locations')
-                .select(
-                  'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug, name_en, regions(code))',
-                )
-                .eq('is_active', true)
-                .ilike('neighbourhood_name', `%${searchTerm}%`)
-                .limit(20)
-            : serviceClient
-                .from('property_locations')
-                .select(
-                  'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug, name_en, regions(code))',
-                )
-                .eq('is_active', true)
-                .eq('is_popular', true)
-                .limit(14),
+          fetchAutocompleteLocs(),
         ]);
 
-        for (const loc of dbLocs ?? []) {
+        const locRows = (dbLocs ?? []) as unknown as Array<Record<string, unknown>>;
+        for (const loc of locRows) {
           const cityRel = loc.cities as { slug?: string; name_en?: string; regions?: { code?: string } | null } | null;
           const citySlug = cityRel?.slug;
           if (parsedQuery.citySlug && citySlug && citySlug !== parsedQuery.citySlug) {
@@ -714,15 +736,26 @@ export function createPhase6GeoRouter({
     const serviceClient = createServiceClient();
     if (serviceClient) {
       try {
-        const { data: dbLocs } = await serviceClient
-          .from('property_locations')
-          .select(
-            'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug)',
-          )
-          .eq('is_active', true)
-          .order('neighbourhood_name');
+        const runQuartersQuery = (useExtended: boolean) =>
+          serviceClient
+            .from('property_locations')
+            .select(
+              useExtended
+                ? 'neighbourhood_name, slug, division, municipality, latitude, longitude, bounds_north, bounds_south, bounds_east, bounds_west, cities(slug)'
+                : 'neighbourhood_name, slug, latitude, longitude, cities(slug)',
+            )
+            .eq('is_active', true)
+            .order('neighbourhood_name');
 
-        for (const loc of dbLocs ?? []) {
+        const tryExtendedLocs = isSchemaFeatureAvailable('property_locations_0023');
+        let quartersRes = await runQuartersQuery(tryExtendedLocs);
+        if (tryExtendedLocs && quartersRes.error && isMissingSchemaColumnError(quartersRes.error)) {
+          markSchemaFeatureMissing('property_locations_0023');
+          quartersRes = await runQuartersQuery(false);
+        }
+
+        const quarterRows = (quartersRes.data ?? []) as unknown as Array<Record<string, unknown>>;
+        for (const loc of quarterRows) {
           const cityRel = loc.cities as { slug?: string } | null;
           const slug = cityRel?.slug;
           if (!slug || (citySlugFilter && slug !== citySlugFilter)) continue;
@@ -1208,119 +1241,163 @@ export function createPhase6GeoRouter({
 
     try {
       const nowIso = new Date().toISOString();
-      let query = serviceClient
-        .from('properties')
-        .select(PROPERTY_SELECT_QUERY)
-        .is('deleted_at', null)
-        .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
-        .eq('availability_status', 'available')
-        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-        .limit(400);
-
-      if (filters.featuredOnly) query = query.eq('featured_status', true);
-
-      if (filters.homeCard) {
-        const card = HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard);
-        if (card?.id === 'commercial') {
-          const { data: catRows } = await serviceClient
+      const [
+        commercialCatRows,
+        homeCardCatRow,
+        selectedCatRow,
+        commercialModeCatRow,
+        regRow,
+        cityRow,
+      ] = await Promise.all([
+        (() => {
+          const card = filters.homeCard
+            ? HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard)
+            : undefined;
+          if (card?.id !== 'commercial') return Promise.resolve(null);
+          return serviceClient
             .from('property_categories')
             .select('id')
-            .in('slug', ['commercial-rent', 'commercial-buy']);
-          const ids = (catRows ?? []).map((r) => r.id);
-          if (ids.length > 0) query = query.in('category_id', ids);
-        } else if (card?.categorySlug) {
-          const { data: catRow } = await serviceClient
+            .in('slug', ['commercial-rent', 'commercial-buy'])
+            .then((r) => (r.data ?? []).map((row) => row.id));
+        })(),
+        (() => {
+          const card = filters.homeCard
+            ? HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard)
+            : undefined;
+          if (!card || card.id === 'commercial' || !card.categorySlug) return Promise.resolve(null);
+          return serviceClient
             .from('property_categories')
             .select('id')
             .eq('slug', card.categorySlug)
-            .maybeSingle();
-          if (catRow) query = query.eq('category_id', catRow.id);
+            .maybeSingle()
+            .then((r) => r.data ?? null);
+        })(),
+        filters.categorySlug
+          ? serviceClient
+              .from('property_categories')
+              .select('id')
+              .eq('slug', filters.categorySlug)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.commercialTransactionMode
+          ? serviceClient
+              .from('property_categories')
+              .select('id')
+              .eq(
+                'slug',
+                filters.commercialTransactionMode === 'rent' ? 'commercial-rent' : 'commercial-buy',
+              )
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.regionCode
+          ? serviceClient
+              .from('regions')
+              .select('id')
+              .eq('code', filters.regionCode)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.citySlug
+          ? serviceClient
+              .from('cities')
+              .select('id')
+              .eq('slug', filters.citySlug)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+      ]);
+
+      const { data, error } = await executePropertyQueryWithExtendedFallback((useExtended) => {
+        let query = serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .is('deleted_at', null)
+          .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
+          .eq('availability_status', 'available')
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+          .limit(400);
+
+        if (filters.featuredOnly) query = query.eq('featured_status', true);
+
+        if (filters.homeCard) {
+          const card = HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard);
+          if (commercialCatRows && commercialCatRows.length > 0) {
+            query = query.in('category_id', commercialCatRows);
+          } else if (homeCardCatRow) {
+            query = query.eq('category_id', homeCardCatRow.id);
+          }
+          if (card?.defaultPropertyTypes && card.defaultPropertyTypes.length > 0) {
+            query = query.in('property_type', card.defaultPropertyTypes);
+          }
         }
-        if (card?.defaultPropertyTypes && card.defaultPropertyTypes.length > 0) {
-          query = query.in('property_type', card.defaultPropertyTypes);
+
+        if (selectedCatRow) query = query.eq('category_id', selectedCatRow.id);
+        if (commercialModeCatRow) query = query.eq('category_id', commercialModeCatRow.id);
+
+        if (filters.propertyType) query = query.eq('property_type', filters.propertyType);
+        if (filters.listingType) query = query.eq('listing_type', filters.listingType);
+        if (filters.rentalPeriod) query = query.eq('rental_period', filters.rentalPeriod);
+        if (filters.furnishedStatus) query = query.eq('furnished_status', filters.furnishedStatus);
+        if (filters.propertyCondition) query = query.eq('property_condition', filters.propertyCondition);
+        if (filters.readyForOccupation === true) query = query.eq('ready_for_occupation', true);
+        if (filters.titleDeedOnly === true) {
+          query = query.in('land_documentation', ['titre_foncier', 'land_certificate']);
         }
-      }
+        if (filters.sellerType === 'agency') query = query.not('agency_id', 'is', null);
+        else if (filters.sellerType === 'owner') query = query.is('agency_id', null);
 
-      if (filters.categorySlug) {
-        const { data: catRow } = await serviceClient
-          .from('property_categories')
-          .select('id')
-          .eq('slug', filters.categorySlug)
-          .maybeSingle();
-        if (catRow) query = query.eq('category_id', catRow.id);
-      }
+        if (typeof filters.minPrice === 'number') query = query.gte('price_minor_units', filters.minPrice);
+        if (typeof filters.maxPrice === 'number') query = query.lte('price_minor_units', filters.maxPrice);
+        if (typeof filters.minBedrooms === 'number') query = query.gte('bedrooms', filters.minBedrooms);
+        if (typeof filters.minBathrooms === 'number') query = query.gte('bathrooms', filters.minBathrooms);
+        if (typeof filters.guests === 'number') query = query.gte('guesthouse_max_guests', filters.guests);
+        if (typeof filters.rooms === 'number') query = query.gte('guesthouse_rooms_count', filters.rooms);
 
-      if (filters.commercialTransactionMode) {
-        const targetSlug = filters.commercialTransactionMode === 'rent' ? 'commercial-rent' : 'commercial-buy';
-        const { data: catRow } = await serviceClient
-          .from('property_categories')
-          .select('id')
-          .eq('slug', targetSlug)
-          .maybeSingle();
-        if (catRow) query = query.eq('category_id', catRow.id);
-      }
-
-      if (filters.propertyType) query = query.eq('property_type', filters.propertyType);
-      if (filters.listingType) query = query.eq('listing_type', filters.listingType);
-      if (filters.rentalPeriod) query = query.eq('rental_period', filters.rentalPeriod);
-      if (filters.furnishedStatus) query = query.eq('furnished_status', filters.furnishedStatus);
-      if (filters.propertyCondition) query = query.eq('property_condition', filters.propertyCondition);
-      if (filters.readyForOccupation === true) query = query.eq('ready_for_occupation', true);
-      if (filters.titleDeedOnly === true) {
-        query = query.in('land_documentation', ['titre_foncier', 'land_certificate']);
-      }
-      if (filters.sellerType === 'agency') query = query.not('agency_id', 'is', null);
-      else if (filters.sellerType === 'owner') query = query.is('agency_id', null);
-
-      if (typeof filters.minPrice === 'number') query = query.gte('price_minor_units', filters.minPrice);
-      if (typeof filters.maxPrice === 'number') query = query.lte('price_minor_units', filters.maxPrice);
-      if (typeof filters.minBedrooms === 'number') query = query.gte('bedrooms', filters.minBedrooms);
-      if (typeof filters.minBathrooms === 'number') query = query.gte('bathrooms', filters.minBathrooms);
-      if (typeof filters.guests === 'number') query = query.gte('guesthouse_max_guests', filters.guests);
-      if (typeof filters.rooms === 'number') query = query.gte('guesthouse_rooms_count', filters.rooms);
-
-      if (filters.regionCode) {
-        const { data: regRow } = await serviceClient.from('regions').select('id').eq('code', filters.regionCode).maybeSingle();
         if (regRow) query = query.eq('region_id', regRow.id);
-      }
-      if (filters.citySlug) {
-        const { data: cityRow } = await serviceClient.from('cities').select('id').eq('slug', filters.citySlug).maybeSingle();
         if (cityRow) query = query.eq('city_id', cityRow.id);
-      }
-      if (filters.division) {
-        const cleanDiv = filters.division.replace(/[%_]/g, '');
-        query = query.ilike('division', `%${cleanDiv}%`);
-      }
-      if (filters.subdivision) {
-        const cleanSub = filters.subdivision.replace(/[%_]/g, '');
-        query = query.ilike('subdivision', `%${cleanSub}%`);
-      }
-      if (filters.neighbourhood) {
-        const cleanN = filters.neighbourhood.replace(/[%_]/g, '');
-        query = query.ilike('neighbourhood', `%${cleanN}%`);
-      }
-      if (filters.keyword) {
-        const cleanKw = filters.keyword.replace(/[,%()]/g, ' ').trim();
-        if (cleanKw) {
-          query = query.or(`title.ilike.%${cleanKw}%,description.ilike.%${cleanKw}%,neighbourhood.ilike.%${cleanKw}%`);
-        }
-      }
 
-      const { data, error } = await query;
+        if (useExtended && filters.division) {
+          const cleanDiv = filters.division.replace(/[%_]/g, '');
+          query = query.ilike('division', `%${cleanDiv}%`);
+        }
+        if (useExtended && filters.subdivision) {
+          const cleanSub = filters.subdivision.replace(/[%_]/g, '');
+          query = query.ilike('subdivision', `%${cleanSub}%`);
+        }
+        if (filters.neighbourhood) {
+          const cleanN = filters.neighbourhood.replace(/[%_]/g, '');
+          query = query.ilike('neighbourhood', `%${cleanN}%`);
+        }
+        if (filters.keyword) {
+          const cleanKw = filters.keyword.replace(/[,%()]/g, ' ').trim();
+          if (cleanKw) {
+            query = query.or(`title.ilike.%${cleanKw}%,description.ilike.%${cleanKw}%,neighbourhood.ilike.%${cleanKw}%`);
+          }
+        }
+
+        return query;
+      });
+
       if (error) {
-        res.json({
-          items: [],
-          clusters: [],
-          totalWithCoordinates: 0,
-          missingCoordinatesCount: 0,
-          schemaPending: true,
-          message: error.message,
-        });
+        if (isMissingSchemaTableError(error)) {
+          res.json({
+            items: [],
+            clusters: [],
+            totalWithCoordinates: 0,
+            missingCoordinatesCount: 0,
+            schemaPending: true,
+            message: error.message,
+          });
+          return;
+        }
+        res.status(500).json({ error: error.message });
         return;
       }
 
-      let sanitized = (data ?? [])
-        .map((row) => mapSupabasePropertyRow(row as Record<string, unknown>))
+      let sanitized = ((data ?? []) as unknown as Array<Record<string, unknown>>)
+        .map((row) => mapSupabasePropertyRow(row))
         .filter((item) => isPubliclyVisibleProperty(item))
         .map((item) => sanitizePublicPropertyLocation(item));
 
@@ -1527,12 +1604,14 @@ export function createPhase6GeoRouter({
     }
 
     const [propsRes, reportsRes, eventsRes, countriesRes, regionsRes, citiesRes] = await Promise.all([
-      serviceClient
-        .from('properties')
-        .select(PROPERTY_SELECT_QUERY)
-        .is('deleted_at', null)
-        .order('updated_at', { ascending: false })
-        .limit(200),
+      executePropertyQueryWithExtendedFallback((useExtended) =>
+        serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .is('deleted_at', null)
+          .order('updated_at', { ascending: false })
+          .limit(200),
+      ),
       serviceClient
         .from('property_reports')
         .select('id, property_id, reporter_user_id, reason, details, status, created_at')
@@ -1549,18 +1628,22 @@ export function createPhase6GeoRouter({
       serviceClient.from('cities').select('id, slug, name_en, name_fr, is_major_hub, is_active, region_id').order('name_en'),
     ]);
 
-    if (propsRes.error && isMissingSchemaTableError(propsRes.error)) {
-      res.json({
-        summary: { total: 0, verified: 0, unverified: 0, missing: 0, invalid: 0, flagged: 0, mismatch: 0 },
-        listings: [],
-        reports: [],
-        auditEvents: [],
-        countries: SUPPORTED_COUNTRIES,
-        regions: CAMEROON_REGIONS,
-        cities: CAMEROON_CITIES,
-        schemaPending: true,
-        message: FRIENDLY_SCHEMA_PENDING_MESSAGE,
-      });
+    if (propsRes.error) {
+      if (isMissingSchemaTableError(propsRes.error)) {
+        res.json({
+          summary: { total: 0, verified: 0, unverified: 0, missing: 0, invalid: 0, flagged: 0, mismatch: 0 },
+          listings: [],
+          reports: [],
+          auditEvents: [],
+          countries: SUPPORTED_COUNTRIES,
+          regions: CAMEROON_REGIONS,
+          cities: CAMEROON_CITIES,
+          schemaPending: true,
+          message: FRIENDLY_SCHEMA_PENDING_MESSAGE,
+        });
+        return;
+      }
+      res.status(500).json({ error: propsRes.error.message });
       return;
     }
 
@@ -1573,8 +1656,8 @@ export function createPhase6GeoRouter({
     const listingStatusFilter =
       typeof req.query.listingStatus === 'string' ? req.query.listingStatus.trim().toLowerCase() : '';
 
-    const allMapped = (propsRes.data ?? []).map((row) => {
-      const listing = mapSupabasePropertyRow(row as Record<string, unknown>);
+    const allMapped = ((propsRes.data ?? []) as unknown as Array<Record<string, unknown>>).map((row) => {
+      const listing = mapSupabasePropertyRow(row);
       const auditFinding = detectSuspiciousCoordinates(listing);
       return {
         ...listing,
@@ -1705,7 +1788,12 @@ export function createPhase6GeoRouter({
       if (ci) updateFields.city_id = ci.id;
     }
 
-    const { error: updateErr } = await serviceClient.from('properties').update(updateFields).eq('id', propertyId);
+    const { error: updateErr } = await executePropertyQueryWithExtendedFallback((useExtended) =>
+      serviceClient
+        .from('properties')
+        .update(useExtended ? updateFields : stripExtendedLocationColumns(updateFields))
+        .eq('id', propertyId),
+    );
     if (updateErr) {
       res.status(400).json({ error: updateErr.message });
       return;

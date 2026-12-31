@@ -36,7 +36,14 @@ import {
   sanitizePublicPropertyLocation,
 } from '../shared/geo/geospatial';
 import { derivePublicTrustBadges } from '../shared/validation/trust';
-import { FRIENDLY_SCHEMA_PENDING_MESSAGE, isMissingSchemaTableError } from './schemaUtils';
+import {
+  FRIENDLY_SCHEMA_PENDING_MESSAGE,
+  isMissingSchemaColumnError,
+  isMissingSchemaTableError,
+  isSchemaFeatureAvailable,
+  markSchemaFeatureMissing,
+  stripExtendedLocationColumns,
+} from './schemaUtils';
 
 export interface MarketplaceAuthRequest extends Request {
   authUserId?: string;
@@ -297,6 +304,31 @@ export const PROPERTY_SELECT_QUERY = `
   property_condition, advertiser_role, land_dimensions, zoning_type, land_documentation,
   additional_notes, rejection_reason, moderation_notes, submitted_at, wizard_step,
   view_count, is_negotiable, price_per_sqm_minor_units, ready_for_occupation, sold_declared_at,
+  price_minor_units, currency_code, rental_period, neighbourhood, address, street_or_landmark,
+  latitude, longitude, location_precision, location_visibility, coordinate_status, coordinate_source, location_verified_at,
+  bedrooms, bathrooms, toilets, land_size_sqm, building_size_sqm,
+  furnished_status, availability_status, moderation_status, featured_status,
+  property_verification_status, property_verification_scope, property_verified_at,
+  guesthouse_max_guests, guesthouse_rooms_count, created_at, updated_at,
+  published_at, expires_at, deleted_at,
+  property_categories(slug),
+  countries(iso_code),
+  regions(code),
+  cities(slug, name_en),
+  profiles!properties_owner_user_id_fkey(id, full_name, primary_account_category, verification_status, created_at),
+  agencies(id, name, verification_status),
+  property_images(id, property_id, storage_path, public_url, caption, is_cover, sort_order, media_type, storage_bucket, mime_type, file_size_bytes, width, height, duration_seconds),
+  property_amenities(amenities(slug)),
+  property_sale_details(*),
+  land_specifications(*),
+  commercial_specifications(*)
+`;
+
+export const PROPERTY_SELECT_QUERY_EXTENDED = `
+  id, owner_user_id, agency_id, assigned_agent_user_id, title, description, property_type, listing_type,
+  property_condition, advertiser_role, land_dimensions, zoning_type, land_documentation,
+  additional_notes, rejection_reason, moderation_notes, submitted_at, wizard_step,
+  view_count, is_negotiable, price_per_sqm_minor_units, ready_for_occupation, sold_declared_at,
   price_minor_units, currency_code, rental_period, division, subdivision, neighbourhood, street_name, address, street_or_landmark,
   latitude, longitude, location_precision, location_visibility, coordinate_status, coordinate_source, location_verified_at,
   bedrooms, bathrooms, toilets, land_size_sqm, building_size_sqm,
@@ -316,6 +348,30 @@ export const PROPERTY_SELECT_QUERY = `
   land_specifications(*),
   commercial_specifications(*)
 `;
+
+export function getPropertySelectQuery(useExtended: boolean): string {
+  return useExtended ? PROPERTY_SELECT_QUERY_EXTENDED : PROPERTY_SELECT_QUERY;
+}
+
+function logListingDiagnostic(payload: Record<string, unknown>): void {
+  if (process.env.NODE_ENV === 'production' || process.env.VITEST) return;
+  console.info('[RENTCAM:DEV:LISTINGS]', JSON.stringify(payload));
+}
+
+export async function executePropertyQueryWithExtendedFallback<T extends { error: unknown }>(
+  run: (useExtended: boolean) => PromiseLike<T>,
+  onMeta?: (meta: { usedExtended: boolean; fallbackTriggered: boolean }) => void,
+): Promise<T> {
+  const tryExtended = isSchemaFeatureAvailable('properties_location_0023');
+  const firstResult = await run(tryExtended);
+  if (tryExtended && firstResult.error && isMissingSchemaColumnError(firstResult.error)) {
+    markSchemaFeatureMissing('properties_location_0023');
+    onMeta?.({ usedExtended: false, fallbackTriggered: true });
+    return await run(false);
+  }
+  onMeta?.({ usedExtended: tryExtended, fallbackTriggered: false });
+  return firstResult;
+}
 
 export function createMarketplaceRouter({
   createServiceClient,
@@ -368,123 +424,73 @@ export function createMarketplaceRouter({
 
     try {
       const nowIso = new Date().toISOString();
-      let query = serviceClient
-        .from('properties')
-        .select(PROPERTY_SELECT_QUERY, { count: 'exact' })
-        .is('deleted_at', null)
-        .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
-        .eq('availability_status', 'available')
-        .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
-
-      if (filters.featuredOnly) {
-        query = query.eq('featured_status', true);
-      }
-
-      if (filters.homeCard) {
-        const card = HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard);
-        if (card?.id === 'commercial') {
-          const { data: catRows } = await serviceClient
+      const [
+        commercialCatRows,
+        homeCardCatRow,
+        selectedCatRow,
+        commercialModeCatRow,
+        regRow,
+        cityRow,
+      ] = await Promise.all([
+        (() => {
+          const card = filters.homeCard
+            ? HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard)
+            : undefined;
+          if (card?.id !== 'commercial') return Promise.resolve(null);
+          return serviceClient
             .from('property_categories')
             .select('id')
-            .in('slug', ['commercial-rent', 'commercial-buy']);
-          const ids = (catRows ?? []).map((r) => r.id);
-          if (ids.length > 0) query = query.in('category_id', ids);
-        } else if (card?.categorySlug) {
-          const { data: catRow } = await serviceClient
+            .in('slug', ['commercial-rent', 'commercial-buy'])
+            .then((r) => (r.data ?? []).map((row) => row.id));
+        })(),
+        (() => {
+          const card = filters.homeCard
+            ? HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard)
+            : undefined;
+          if (!card || card.id === 'commercial' || !card.categorySlug) return Promise.resolve(null);
+          return serviceClient
             .from('property_categories')
             .select('id')
             .eq('slug', card.categorySlug)
-            .maybeSingle();
-          if (catRow) query = query.eq('category_id', catRow.id);
-        }
-        if (card?.defaultPropertyTypes && card.defaultPropertyTypes.length > 0) {
-          query = query.in('property_type', card.defaultPropertyTypes);
-        }
-      }
-
-      if (filters.categorySlug) {
-        const { data: catRow } = await serviceClient
-          .from('property_categories')
-          .select('id')
-          .eq('slug', filters.categorySlug)
-          .maybeSingle();
-        if (catRow) query = query.eq('category_id', catRow.id);
-      }
-
-      if (filters.commercialTransactionMode) {
-        const targetSlug = filters.commercialTransactionMode === 'rent' ? 'commercial-rent' : 'commercial-buy';
-        const { data: catRow } = await serviceClient
-          .from('property_categories')
-          .select('id')
-          .eq('slug', targetSlug)
-          .maybeSingle();
-        if (catRow) query = query.eq('category_id', catRow.id);
-      }
-
-      if (filters.propertyType) query = query.eq('property_type', filters.propertyType);
-      if (filters.listingType) query = query.eq('listing_type', filters.listingType);
-      if (filters.rentalPeriod) query = query.eq('rental_period', filters.rentalPeriod);
-      if (filters.furnishedStatus) query = query.eq('furnished_status', filters.furnishedStatus);
-      if (filters.propertyCondition) query = query.eq('property_condition', filters.propertyCondition);
-      if (filters.readyForOccupation === true) query = query.eq('ready_for_occupation', true);
-      if (filters.titleDeedOnly === true) {
-        query = query.in('land_documentation', ['titre_foncier', 'land_certificate']);
-      }
-      if (filters.sellerType === 'agency') {
-        query = query.not('agency_id', 'is', null);
-      } else if (filters.sellerType === 'owner') {
-        query = query.is('agency_id', null);
-      }
-      if (typeof filters.minPrice === 'number') query = query.gte('price_minor_units', filters.minPrice);
-      if (typeof filters.maxPrice === 'number') query = query.lte('price_minor_units', filters.maxPrice);
-      if (typeof filters.minBedrooms === 'number') query = query.gte('bedrooms', filters.minBedrooms);
-      if (typeof filters.minBathrooms === 'number') query = query.gte('bathrooms', filters.minBathrooms);
-      if (typeof filters.minLandSizeSqm === 'number') query = query.gte('land_size_sqm', filters.minLandSizeSqm);
-      if (typeof filters.maxLandSizeSqm === 'number') query = query.lte('land_size_sqm', filters.maxLandSizeSqm);
-      if (typeof filters.minBuildingSizeSqm === 'number') query = query.gte('building_size_sqm', filters.minBuildingSizeSqm);
-      if (typeof filters.maxBuildingSizeSqm === 'number') query = query.lte('building_size_sqm', filters.maxBuildingSizeSqm);
-      if (typeof filters.guests === 'number') query = query.gte('guesthouse_max_guests', filters.guests);
-      if (typeof filters.rooms === 'number') query = query.gte('guesthouse_rooms_count', filters.rooms);
-
-      if (filters.regionCode) {
-        const { data: regRow } = await serviceClient
-          .from('regions')
-          .select('id')
-          .eq('code', filters.regionCode)
-          .maybeSingle();
-        if (regRow) query = query.eq('region_id', regRow.id);
-      }
-
-      if (filters.citySlug) {
-        const { data: cityRow } = await serviceClient
-          .from('cities')
-          .select('id')
-          .eq('slug', filters.citySlug)
-          .maybeSingle();
-        if (cityRow) query = query.eq('city_id', cityRow.id);
-      }
-
-      if (filters.division) {
-        const cleanDiv = filters.division.replace(/[%_]/g, '');
-        query = query.ilike('division', `%${cleanDiv}%`);
-      }
-
-      if (filters.subdivision) {
-        const cleanSub = filters.subdivision.replace(/[%_]/g, '');
-        query = query.ilike('subdivision', `%${cleanSub}%`);
-      }
-
-      if (filters.neighbourhood) {
-        const cleanNeighbourhood = filters.neighbourhood.replace(/[%_]/g, '');
-        query = query.ilike('neighbourhood', `%${cleanNeighbourhood}%`);
-      }
-
-      if (filters.keyword) {
-        const cleanKw = filters.keyword.replace(/[,%()]/g, ' ').trim();
-        if (cleanKw) {
-          query = query.or(`title.ilike.%${cleanKw}%,description.ilike.%${cleanKw}%,neighbourhood.ilike.%${cleanKw}%`);
-        }
-      }
+            .maybeSingle()
+            .then((r) => r.data ?? null);
+        })(),
+        filters.categorySlug
+          ? serviceClient
+              .from('property_categories')
+              .select('id')
+              .eq('slug', filters.categorySlug)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.commercialTransactionMode
+          ? serviceClient
+              .from('property_categories')
+              .select('id')
+              .eq(
+                'slug',
+                filters.commercialTransactionMode === 'rent' ? 'commercial-rent' : 'commercial-buy',
+              )
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.regionCode
+          ? serviceClient
+              .from('regions')
+              .select('id')
+              .eq('code', filters.regionCode)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+        filters.citySlug
+          ? serviceClient
+              .from('cities')
+              .select('id')
+              .eq('slug', filters.citySlug)
+              .maybeSingle()
+              .then((r) => r.data ?? null)
+          : Promise.resolve(null),
+      ]);
 
       const hasCenter = isValidCoordinatePair(filters.centerLat, filters.centerLng);
       const hasBounds =
@@ -500,39 +506,144 @@ export function createMarketplaceRouter({
         Boolean(filters.verifiedOnly) ||
         filters.sort === 'nearest';
 
-      if (filters.sort === 'price_asc') {
-        query = query.order('price_minor_units', { ascending: true });
-      } else if (filters.sort === 'price_desc') {
-        query = query.order('price_minor_units', { ascending: false });
-      } else if (filters.sort === 'most_viewed') {
-        query = query.order('view_count', { ascending: false }).order('published_at', { ascending: false });
-      } else if (filters.sort === 'featured') {
-        query = query.order('featured_status', { ascending: false }).order('published_at', { ascending: false });
-      } else {
-        query = query.order('published_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
-      }
-
       const start = (filters.page - 1) * filters.pageSize;
       const end = start + filters.pageSize - 1;
-      const { data, error, count } = needsPostSanitizeGeoFilter
-        ? await query.range(0, 499)
-        : await query.range(start, end);
+
+      let queryMeta = { usedExtended: true, fallbackTriggered: false };
+      const { data, error, count } = await executePropertyQueryWithExtendedFallback(
+        (useExtended) => {
+          let query = serviceClient
+            .from('properties')
+            .select(getPropertySelectQuery(useExtended), {
+              count: 'exact',
+            })
+            .is('deleted_at', null)
+            .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
+            .eq('availability_status', 'available')
+            .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
+
+        if (filters.featuredOnly) {
+          query = query.eq('featured_status', true);
+        }
+
+        if (filters.homeCard) {
+          const card = HOME_MARKETPLACE_CARDS.find((c) => c.id === filters.homeCard);
+          if (commercialCatRows && commercialCatRows.length > 0) {
+            query = query.in('category_id', commercialCatRows);
+          } else if (homeCardCatRow) {
+            query = query.eq('category_id', homeCardCatRow.id);
+          }
+          if (card?.defaultPropertyTypes && card.defaultPropertyTypes.length > 0) {
+            query = query.in('property_type', card.defaultPropertyTypes);
+          }
+        }
+
+        if (selectedCatRow) query = query.eq('category_id', selectedCatRow.id);
+        if (commercialModeCatRow) query = query.eq('category_id', commercialModeCatRow.id);
+
+        if (filters.propertyType) query = query.eq('property_type', filters.propertyType);
+        if (filters.listingType) query = query.eq('listing_type', filters.listingType);
+        if (filters.rentalPeriod) query = query.eq('rental_period', filters.rentalPeriod);
+        if (filters.furnishedStatus) query = query.eq('furnished_status', filters.furnishedStatus);
+        if (filters.propertyCondition) query = query.eq('property_condition', filters.propertyCondition);
+        if (filters.readyForOccupation === true) query = query.eq('ready_for_occupation', true);
+        if (filters.titleDeedOnly === true) {
+          query = query.in('land_documentation', ['titre_foncier', 'land_certificate']);
+        }
+        if (filters.sellerType === 'agency') {
+          query = query.not('agency_id', 'is', null);
+        } else if (filters.sellerType === 'owner') {
+          query = query.is('agency_id', null);
+        }
+        if (typeof filters.minPrice === 'number') query = query.gte('price_minor_units', filters.minPrice);
+        if (typeof filters.maxPrice === 'number') query = query.lte('price_minor_units', filters.maxPrice);
+        if (typeof filters.minBedrooms === 'number') query = query.gte('bedrooms', filters.minBedrooms);
+        if (typeof filters.minBathrooms === 'number') query = query.gte('bathrooms', filters.minBathrooms);
+        if (typeof filters.minLandSizeSqm === 'number') query = query.gte('land_size_sqm', filters.minLandSizeSqm);
+        if (typeof filters.maxLandSizeSqm === 'number') query = query.lte('land_size_sqm', filters.maxLandSizeSqm);
+        if (typeof filters.minBuildingSizeSqm === 'number') query = query.gte('building_size_sqm', filters.minBuildingSizeSqm);
+        if (typeof filters.maxBuildingSizeSqm === 'number') query = query.lte('building_size_sqm', filters.maxBuildingSizeSqm);
+        if (typeof filters.guests === 'number') query = query.gte('guesthouse_max_guests', filters.guests);
+        if (typeof filters.rooms === 'number') query = query.gte('guesthouse_rooms_count', filters.rooms);
+
+        if (regRow) query = query.eq('region_id', regRow.id);
+        if (cityRow) query = query.eq('city_id', cityRow.id);
+
+        if (useExtended && filters.division) {
+          const cleanDiv = filters.division.replace(/[%_]/g, '');
+          query = query.ilike('division', `%${cleanDiv}%`);
+        }
+
+        if (useExtended && filters.subdivision) {
+          const cleanSub = filters.subdivision.replace(/[%_]/g, '');
+          query = query.ilike('subdivision', `%${cleanSub}%`);
+        }
+
+        if (filters.neighbourhood) {
+          const cleanNeighbourhood = filters.neighbourhood.replace(/[%_]/g, '');
+          query = query.ilike('neighbourhood', `%${cleanNeighbourhood}%`);
+        }
+
+        if (filters.keyword) {
+          const cleanKw = filters.keyword.replace(/[,%()]/g, ' ').trim();
+          if (cleanKw) {
+            query = query.or(`title.ilike.%${cleanKw}%,description.ilike.%${cleanKw}%,neighbourhood.ilike.%${cleanKw}%`);
+          }
+        }
+
+        if (filters.sort === 'price_asc') {
+          query = query.order('price_minor_units', { ascending: true });
+        } else if (filters.sort === 'price_desc') {
+          query = query.order('price_minor_units', { ascending: false });
+        } else if (filters.sort === 'most_viewed') {
+          query = query.order('view_count', { ascending: false }).order('published_at', { ascending: false });
+        } else if (filters.sort === 'featured') {
+          query = query.order('featured_status', { ascending: false }).order('published_at', { ascending: false });
+        } else {
+          query = query.order('published_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
+        }
+
+        return needsPostSanitizeGeoFilter ? query.range(0, 499) : query.range(start, end);
+      }, (meta) => { queryMeta = meta; });
 
       if (error) {
-        res.json({
-          items: [],
-          total: 0,
-          page: filters.page,
-          pageSize: filters.pageSize,
-          totalPages: 1,
-          schemaPending: true,
-          message: error.message,
+        logListingDiagnostic({
+          route: 'GET /api/marketplace/properties',
+          status: isMissingSchemaTableError(error) ? 200 : 500,
+          ...queryMeta,
+          appliedFilters: {
+            categorySlug: filters.categorySlug ?? null,
+            homeCard: filters.homeCard ?? null,
+            citySlug: filters.citySlug ?? null,
+            featuredOnly: Boolean(filters.featuredOnly),
+            page: filters.page,
+            pageSize: filters.pageSize,
+            sort: filters.sort,
+          },
+          dbRowCount: 0,
+          returnedCount: 0,
+          propertyIds: [],
+          errorCode: (error as { code?: string }).code ?? null,
+          errorMessage: error.message,
         });
+        if (isMissingSchemaTableError(error)) {
+          res.json({
+            items: [],
+            total: 0,
+            page: filters.page,
+            pageSize: filters.pageSize,
+            totalPages: 1,
+            schemaPending: true,
+            message: error.message,
+          });
+          return;
+        }
+        res.status(500).json({ error: error.message });
         return;
       }
 
-      let mapped = (data ?? [])
-        .map((row) => mapSupabasePropertyRow(row as Record<string, unknown>))
+      let mapped = ((data ?? []) as unknown as Array<Record<string, unknown>>)
+        .map((row) => mapSupabasePropertyRow(row))
         .filter((item) => isPubliclyVisibleProperty(item))
         .map((item) => sanitizePublicPropertyLocation(item));
 
@@ -616,6 +727,23 @@ export function createMarketplaceRouter({
       );
 
       const total = count ?? mapped.length;
+      logListingDiagnostic({
+        route: 'GET /api/marketplace/properties',
+        status: 200,
+        ...queryMeta,
+        appliedFilters: {
+          categorySlug: filters.categorySlug ?? null,
+          homeCard: filters.homeCard ?? null,
+          citySlug: filters.citySlug ?? null,
+          featuredOnly: Boolean(filters.featuredOnly),
+          page: filters.page,
+          pageSize: filters.pageSize,
+          sort: filters.sort,
+        },
+        dbRowCount: data?.length ?? 0,
+        returnedCount: mapped.length,
+        propertyIds: mapped.map((item) => item.id),
+      });
       res.json({
         items: mapped,
         total,
@@ -643,22 +771,71 @@ export function createMarketplaceRouter({
       return;
     }
 
-    const { data, error } = await serviceClient
-      .from('properties')
-      .select(PROPERTY_SELECT_QUERY)
-      .eq('id', propertyId)
-      .maybeSingle();
+    let detailMeta = { usedExtended: true, fallbackTriggered: false };
+    const { data, error } = await executePropertyQueryWithExtendedFallback(
+      (useExtended) =>
+        serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .eq('id', propertyId)
+          .maybeSingle(),
+      (meta) => { detailMeta = meta; },
+    );
 
-    if (error || !data) {
+    if (error) {
+      logListingDiagnostic({
+        route: 'GET /api/marketplace/properties/:id',
+        propertyId,
+        status: isMissingSchemaTableError(error) ? 404 : 500,
+        ...detailMeta,
+        errorCode: (error as { code?: string }).code ?? null,
+        errorMessage: error.message,
+      });
+      if (isMissingSchemaTableError(error)) {
+        res.status(404).json({ error: 'Property not found.' });
+        return;
+      }
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    if (!data) {
+      logListingDiagnostic({
+        route: 'GET /api/marketplace/properties/:id',
+        propertyId,
+        status: 404,
+        ...detailMeta,
+        dbRowCount: 0,
+      });
       res.status(404).json({ error: 'Property not found.' });
       return;
     }
 
-    const mapped = mapSupabasePropertyRow(data as Record<string, unknown>);
+    const mapped = mapSupabasePropertyRow(data as unknown as Record<string, unknown>);
     if (!isPubliclyVisibleProperty(mapped)) {
+      logListingDiagnostic({
+        route: 'GET /api/marketplace/properties/:id',
+        propertyId,
+        status: 404,
+        ...detailMeta,
+        dbRowCount: 1,
+        moderationStatus: mapped.moderationStatus,
+        availabilityStatus: mapped.availabilityStatus,
+        deleted: mapped.deletedAt !== null,
+        reason: 'not_publicly_visible',
+      });
       res.status(404).json({ error: 'Listing is not publicly available.' });
       return;
     }
+    logListingDiagnostic({
+      route: 'GET /api/marketplace/properties/:id',
+      propertyId,
+      status: 200,
+      ...detailMeta,
+      dbRowCount: 1,
+      moderationStatus: mapped.moderationStatus,
+      availabilityStatus: mapped.availabilityStatus,
+    });
 
     const nowIso = new Date().toISOString();
     const [{ count: docsCount }, sameSellerRes, similarRes] = await Promise.all([
@@ -667,28 +844,32 @@ export function createMarketplaceRouter({
         .select('id', { count: 'exact', head: true })
         .eq('property_id', propertyId)
         .is('deleted_at', null),
-      serviceClient
-        .from('properties')
-        .select(PROPERTY_SELECT_QUERY)
-        .is('deleted_at', null)
-        .neq('id', propertyId)
-        .eq('owner_user_id', mapped.ownerId)
-        .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
-        .eq('availability_status', 'available')
-        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-        .order('published_at', { ascending: false })
-        .limit(4),
-      serviceClient
-        .from('properties')
-        .select(PROPERTY_SELECT_QUERY)
-        .is('deleted_at', null)
-        .neq('id', propertyId)
-        .eq('listing_type', mapped.listingType)
-        .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
-        .eq('availability_status', 'available')
-        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-        .order('featured_status', { ascending: false })
-        .limit(4),
+      executePropertyQueryWithExtendedFallback((useExtended) =>
+        serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .is('deleted_at', null)
+          .neq('id', propertyId)
+          .eq('owner_user_id', mapped.ownerId)
+          .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
+          .eq('availability_status', 'available')
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+          .order('published_at', { ascending: false })
+          .limit(4),
+      ),
+      executePropertyQueryWithExtendedFallback((useExtended) =>
+        serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .is('deleted_at', null)
+          .neq('id', propertyId)
+          .eq('listing_type', mapped.listingType)
+          .in('moderation_status', ['approved', 'published', 'active', 'under_offer'])
+          .eq('availability_status', 'available')
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+          .order('featured_status', { ascending: false })
+          .limit(4),
+      ),
     ]);
 
     mapped.documentsCount = docsCount ?? 0;
@@ -696,14 +877,14 @@ export function createMarketplaceRouter({
     const [withSignedMedia, sameSellerProperties, similarProperties] = await Promise.all([
       resolvePropertySignedMedia(serviceClient, sanitizePublicPropertyLocation(mapped)),
       Promise.all(
-        (sameSellerRes.data ?? [])
-          .map((r) => mapSupabasePropertyRow(r as Record<string, unknown>))
+        ((sameSellerRes.data ?? []) as unknown as Array<Record<string, unknown>>)
+          .map((r) => mapSupabasePropertyRow(r))
           .filter((p) => isPubliclyVisibleProperty(p))
           .map((p) => resolvePropertySignedMedia(serviceClient, sanitizePublicPropertyLocation(p))),
       ),
       Promise.all(
-        (similarRes.data ?? [])
-          .map((r) => mapSupabasePropertyRow(r as Record<string, unknown>))
+        ((similarRes.data ?? []) as unknown as Array<Record<string, unknown>>)
+          .map((r) => mapSupabasePropertyRow(r))
           .filter((p) => isPubliclyVisibleProperty(p))
           .map((p) => resolvePropertySignedMedia(serviceClient, sanitizePublicPropertyLocation(p))),
       ),
@@ -786,54 +967,58 @@ export function createMarketplaceRouter({
       return;
     }
 
-    const { data: inserted, error } = await serviceClient
-      .from('properties')
-      .insert({
-        owner_user_id: req.authUserId,
-        agency_id: payload.agencyId ?? null,
-        category_id: catRow.id,
-        country_id: cmRow.id,
-        region_id: regRow.id,
-        city_id: cityRow.id,
-        title: payload.title,
-        description: payload.description,
-        property_type: payload.propertyType,
-        listing_type: payload.listingType,
-        price_minor_units: payload.priceMinorUnits,
-        currency_code: payload.currency,
-        rental_period: payload.rentalPeriod ?? null,
-        division: payload.division ?? null,
-        subdivision: payload.subdivision ?? null,
-        neighbourhood: payload.neighbourhood ?? null,
-        street_name: payload.streetName ?? null,
-        address: payload.address ?? null,
-        street_or_landmark: payload.streetOrLandmark ?? null,
-        latitude: payload.latitude ?? null,
-        longitude: payload.longitude ?? null,
-        location_visibility: payload.locationVisibility,
-        location_precision: resolveEffectiveLocationPrecision(
-          payload.latitude,
-          payload.longitude,
-          payload.locationVisibility,
-        ),
-        coordinate_status: resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
-        coordinate_source:
-          payload.coordinateSource ??
-          (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
-        bedrooms: payload.bedrooms ?? null,
-        bathrooms: payload.bathrooms ?? null,
-        toilets: payload.toilets ?? null,
-        land_size_sqm: payload.landSizeSqm ?? null,
-        building_size_sqm: payload.buildingSizeSqm ?? null,
-        furnished_status: payload.furnishedStatus,
-        availability_status: 'available',
-        moderation_status: 'pending_review',
-        featured_status: false,
-        guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
-        guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
-      })
-      .select('id, moderation_status')
-      .single();
+    const insertPayload: Record<string, unknown> = {
+      owner_user_id: req.authUserId,
+      agency_id: payload.agencyId ?? null,
+      category_id: catRow.id,
+      country_id: cmRow.id,
+      region_id: regRow.id,
+      city_id: cityRow.id,
+      title: payload.title,
+      description: payload.description,
+      property_type: payload.propertyType,
+      listing_type: payload.listingType,
+      price_minor_units: payload.priceMinorUnits,
+      currency_code: payload.currency,
+      rental_period: payload.rentalPeriod ?? null,
+      division: payload.division ?? null,
+      subdivision: payload.subdivision ?? null,
+      neighbourhood: payload.neighbourhood ?? null,
+      street_name: payload.streetName ?? null,
+      address: payload.address ?? null,
+      street_or_landmark: payload.streetOrLandmark ?? null,
+      latitude: payload.latitude ?? null,
+      longitude: payload.longitude ?? null,
+      location_visibility: payload.locationVisibility,
+      location_precision: resolveEffectiveLocationPrecision(
+        payload.latitude,
+        payload.longitude,
+        payload.locationVisibility,
+      ),
+      coordinate_status: resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
+      coordinate_source:
+        payload.coordinateSource ??
+        (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
+      bedrooms: payload.bedrooms ?? null,
+      bathrooms: payload.bathrooms ?? null,
+      toilets: payload.toilets ?? null,
+      land_size_sqm: payload.landSizeSqm ?? null,
+      building_size_sqm: payload.buildingSizeSqm ?? null,
+      furnished_status: payload.furnishedStatus,
+      availability_status: 'available',
+      moderation_status: 'pending_review',
+      featured_status: false,
+      guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
+      guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
+    };
+
+    const { data: inserted, error } = await executePropertyQueryWithExtendedFallback((useExtended) =>
+      serviceClient
+        .from('properties')
+        .insert(useExtended ? insertPayload : stripExtendedLocationColumns(insertPayload))
+        .select('id, moderation_status')
+        .single(),
+    );
 
     if (error || !inserted) {
       res.status(400).json({ error: error?.message ?? 'Failed to submit listing.' });
@@ -1144,22 +1329,9 @@ export function createMarketplaceRouter({
 
     const statusFilter = typeof req.query.status === 'string' ? req.query.status : 'all';
     const categoryFilter = typeof req.query.categorySlug === 'string' ? req.query.categorySlug : 'all';
+    const includeDeleted = req.query.includeDeleted === 'true';
 
-    let query = serviceClient
-      .from('properties')
-      .select(PROPERTY_SELECT_QUERY)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false })
-      .limit(150);
-
-    if (statusFilter !== 'all') {
-      if (statusFilter === 'approved' || statusFilter === 'published' || statusFilter === 'active') {
-        query = query.in('moderation_status', ['approved', 'published', 'active']);
-      } else {
-        query = query.eq('moderation_status', statusFilter);
-      }
-    }
-
+    let categoryId: string | null = null;
     if (categoryFilter !== 'all') {
       const { data: catRow } = await serviceClient
         .from('property_categories')
@@ -1167,12 +1339,53 @@ export function createMarketplaceRouter({
         .eq('slug', categoryFilter)
         .maybeSingle();
       if (catRow) {
-        query = query.eq('category_id', catRow.id);
+        categoryId = catRow.id;
       }
     }
 
-    const { data, error } = await query;
+    let adminMeta = { usedExtended: true, fallbackTriggered: false };
+    const { data, error } = await executePropertyQueryWithExtendedFallback(
+      (useExtended) => {
+        let query = serviceClient
+          .from('properties')
+          .select(getPropertySelectQuery(useExtended))
+          .order('created_at', { ascending: false })
+          .limit(150);
+
+        if (statusFilter === 'deleted') {
+          query = query.not('deleted_at', 'is', null);
+        } else if (!includeDeleted) {
+          query = query.is('deleted_at', null);
+        }
+
+        if (statusFilter !== 'all' && statusFilter !== 'deleted') {
+          if (statusFilter === 'approved' || statusFilter === 'published' || statusFilter === 'active') {
+            query = query.in('moderation_status', ['approved', 'published', 'active']);
+          } else {
+            query = query.eq('moderation_status', statusFilter);
+          }
+        }
+
+        if (categoryId) {
+          query = query.eq('category_id', categoryId);
+        }
+
+        return query;
+      },
+      (meta) => { adminMeta = meta; },
+    );
+
     if (error) {
+      logListingDiagnostic({
+        route: 'GET /api/admin/listings',
+        status: isMissingSchemaTableError(error) ? 200 : 500,
+        ...adminMeta,
+        appliedFilters: { statusFilter, categoryFilter, includeDeleted },
+        dbRowCount: 0,
+        returnedCount: 0,
+        errorCode: (error as { code?: string }).code ?? null,
+        errorMessage: error.message,
+      });
       if (isMissingSchemaTableError(error)) {
         res.json({ listings: [], schemaPending: true, message: FRIENDLY_SCHEMA_PENDING_MESSAGE });
         return;
@@ -1182,10 +1395,21 @@ export function createMarketplaceRouter({
     }
 
     const listings = await Promise.all(
-      (data ?? []).map((row) =>
-        resolvePropertySignedMedia(serviceClient, mapSupabasePropertyRow(row as Record<string, unknown>)),
+      ((data ?? []) as unknown as Array<Record<string, unknown>>).map((row) =>
+        resolvePropertySignedMedia(serviceClient, mapSupabasePropertyRow(row)),
       ),
     );
+
+    logListingDiagnostic({
+      route: 'GET /api/admin/listings',
+      status: 200,
+      ...adminMeta,
+      appliedFilters: { statusFilter, categoryFilter, includeDeleted },
+      dbRowCount: data?.length ?? 0,
+      returnedCount: listings.length,
+      propertyIds: listings.map((l) => l.id),
+      statuses: listings.map((l) => l.moderationStatus),
+    });
 
     res.json({ listings });
   });

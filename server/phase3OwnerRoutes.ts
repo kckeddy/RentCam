@@ -20,6 +20,7 @@ import {
   convertSqmToHectares,
 } from '../shared/validation/transactions';
 import {
+  executePropertyQueryWithExtendedFallback,
   mapSupabasePropertyRow,
   PROPERTY_SELECT_QUERY,
   resolvePropertySignedMedia,
@@ -29,7 +30,11 @@ import {
   resolveEffectiveCoordinateStatus,
   resolveEffectiveLocationPrecision,
 } from '../shared/geo/geospatial';
-import { FRIENDLY_SCHEMA_PENDING_MESSAGE, isMissingSchemaTableError } from './schemaUtils';
+import {
+  FRIENDLY_SCHEMA_PENDING_MESSAGE,
+  isMissingSchemaTableError,
+  stripExtendedLocationColumns,
+} from './schemaUtils';
 
 async function syncPhase5CategorySpecifications(
   serviceClient: SupabaseClient,
@@ -699,70 +704,74 @@ export function createPhase3OwnerRouter({
     const initialStatus = payload.saveAsDraft ? 'draft' : 'pending_review';
     const nowIso = new Date().toISOString();
 
-    const { data: inserted, error } = await serviceClient
-      .from('properties')
-      .insert({
-        owner_user_id: userId,
-        agency_id: payload.agencyId ?? null,
-        assigned_agent_user_id: payload.assignedAgentUserId ?? null,
-        category_id: catRow.id,
-        country_id: cmRow.id,
-        region_id: regRow.id,
-        city_id: cityRow.id,
-        title: payload.title,
-        description: payload.description,
-        property_type: payload.propertyType,
-        listing_type: payload.listingType,
-        property_condition: payload.propertyCondition,
-        advertiser_role: payload.advertiserRole,
-        price_minor_units: payload.priceMinorUnits,
-        currency_code: payload.currency,
-        rental_period: payload.listingType === 'buy' ? null : (payload.rentalPeriod ?? null),
-        division: payload.division || null,
-        subdivision: payload.subdivision || null,
-        neighbourhood: payload.neighbourhood || null,
-        street_name: payload.streetName || null,
-        address: payload.address || null,
-        street_or_landmark: payload.streetOrLandmark || null,
-        latitude: payload.latitude ?? null,
-        longitude: payload.longitude ?? null,
-        location_visibility: payload.locationVisibility,
-        location_precision: resolveEffectiveLocationPrecision(
-          payload.latitude,
-          payload.longitude,
-          payload.locationVisibility,
-        ),
-        coordinate_status: resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
-        coordinate_source:
-          payload.coordinateSource ??
-          (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
-        bedrooms: payload.bedrooms ?? null,
-        bathrooms: payload.bathrooms ?? null,
-        toilets: payload.toilets ?? null,
-        building_size_sqm: payload.buildingSizeSqm ?? null,
-        land_size_sqm: payload.landSizeSqm ?? null,
-        furnished_status: payload.categorySlug === 'land-buy' ? 'not_applicable' : payload.furnishedStatus,
-        land_dimensions: payload.landDimensions || null,
-        zoning_type: payload.zoningType ?? null,
-        land_documentation: payload.landDocumentation ?? null,
-        additional_notes: payload.additionalNotes || null,
-        guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
-        guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
-        is_negotiable: Boolean(payload.isNegotiable),
-        price_per_sqm_minor_units: computePricePerSqmMinorUnits(
-          payload.priceMinorUnits,
-          payload.categorySlug === 'land-buy' ? payload.landSizeSqm : (payload.buildingSizeSqm ?? payload.landSizeSqm),
-        ),
-        ready_for_occupation: payload.readyForOccupation ?? null,
-        availability_status: 'available',
-        moderation_status: initialStatus,
-        featured_status: false,
-        submitted_at: payload.saveAsDraft ? null : nowIso,
-        wizard_step: payload.wizardStep,
-        idempotency_key: payload.idempotencyKey ?? null,
-      })
-      .select('id, moderation_status')
-      .single();
+    const createPayload: Record<string, unknown> = {
+      owner_user_id: userId,
+      agency_id: payload.agencyId ?? null,
+      assigned_agent_user_id: payload.assignedAgentUserId ?? null,
+      category_id: catRow.id,
+      country_id: cmRow.id,
+      region_id: regRow.id,
+      city_id: cityRow.id,
+      title: payload.title,
+      description: payload.description,
+      property_type: payload.propertyType,
+      listing_type: payload.listingType,
+      property_condition: payload.propertyCondition,
+      advertiser_role: payload.advertiserRole,
+      price_minor_units: payload.priceMinorUnits,
+      currency_code: payload.currency,
+      rental_period: payload.listingType === 'buy' ? null : (payload.rentalPeriod ?? null),
+      division: payload.division || null,
+      subdivision: payload.subdivision || null,
+      neighbourhood: payload.neighbourhood || null,
+      street_name: payload.streetName || null,
+      address: payload.address || null,
+      street_or_landmark: payload.streetOrLandmark || null,
+      latitude: payload.latitude ?? null,
+      longitude: payload.longitude ?? null,
+      location_visibility: payload.locationVisibility,
+      location_precision: resolveEffectiveLocationPrecision(
+        payload.latitude,
+        payload.longitude,
+        payload.locationVisibility,
+      ),
+      coordinate_status: resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
+      coordinate_source:
+        payload.coordinateSource ??
+        (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
+      bedrooms: payload.bedrooms ?? null,
+      bathrooms: payload.bathrooms ?? null,
+      toilets: payload.toilets ?? null,
+      building_size_sqm: payload.buildingSizeSqm ?? null,
+      land_size_sqm: payload.landSizeSqm ?? null,
+      furnished_status: payload.categorySlug === 'land-buy' ? 'not_applicable' : payload.furnishedStatus,
+      land_dimensions: payload.landDimensions || null,
+      zoning_type: payload.zoningType ?? null,
+      land_documentation: payload.landDocumentation ?? null,
+      additional_notes: payload.additionalNotes || null,
+      guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
+      guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
+      is_negotiable: Boolean(payload.isNegotiable),
+      price_per_sqm_minor_units: computePricePerSqmMinorUnits(
+        payload.priceMinorUnits,
+        payload.categorySlug === 'land-buy' ? payload.landSizeSqm : (payload.buildingSizeSqm ?? payload.landSizeSqm),
+      ),
+      ready_for_occupation: payload.readyForOccupation ?? null,
+      availability_status: 'available',
+      moderation_status: initialStatus,
+      featured_status: false,
+      submitted_at: payload.saveAsDraft ? null : nowIso,
+      wizard_step: payload.wizardStep,
+      idempotency_key: payload.idempotencyKey ?? null,
+    };
+
+    const { data: inserted, error } = await executePropertyQueryWithExtendedFallback((useExtended) =>
+      serviceClient
+        .from('properties')
+        .insert(useExtended ? createPayload : stripExtendedLocationColumns(createPayload))
+        .select('id, moderation_status')
+        .single(),
+    );
 
     if (error || !inserted) {
       res.status(400).json({ error: error?.message ?? 'Unable to create property listing.' });
@@ -955,70 +964,74 @@ export function createPhase3OwnerRouter({
     }
 
     const nowIso = new Date().toISOString();
-    const { error: updateErr } = await serviceClient
-      .from('properties')
-      .update({
-        agency_id: payload.agencyId ?? existing.agencyId,
-        assigned_agent_user_id: payload.assignedAgentUserId ?? existing.assignedAgentUserId ?? null,
-        category_id: catRow.id,
-        region_id: regRow.id,
-        city_id: cityRow.id,
-        title: payload.title,
-        description: payload.description,
-        property_type: payload.propertyType,
-        listing_type: payload.listingType,
-        property_condition: payload.propertyCondition,
-        advertiser_role: payload.advertiserRole,
-        price_minor_units: payload.priceMinorUnits,
-        currency_code: payload.currency,
-        rental_period: payload.listingType === 'buy' ? null : (payload.rentalPeriod ?? null),
-        division: payload.division || null,
-        subdivision: payload.subdivision || null,
-        neighbourhood: payload.neighbourhood || null,
-        street_name: payload.streetName || null,
-        address: payload.address || null,
-        street_or_landmark: payload.streetOrLandmark || null,
-        latitude: payload.latitude ?? null,
-        longitude: payload.longitude ?? null,
-        location_visibility: payload.locationVisibility,
-        location_precision: resolveEffectiveLocationPrecision(
-          payload.latitude,
-          payload.longitude,
-          payload.locationVisibility,
-        ),
-        coordinate_status:
-          (existing.latitude ?? null) === (payload.latitude ?? null) &&
-          (existing.longitude ?? null) === (payload.longitude ?? null) &&
-          existing.coordinateStatus === 'verified'
-            ? 'verified'
-            : resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
-        coordinate_source:
-          payload.coordinateSource ??
-          (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
-        bedrooms: payload.bedrooms ?? null,
-        bathrooms: payload.bathrooms ?? null,
-        toilets: payload.toilets ?? null,
-        building_size_sqm: payload.buildingSizeSqm ?? null,
-        land_size_sqm: payload.landSizeSqm ?? null,
-        furnished_status: payload.categorySlug === 'land-buy' ? 'not_applicable' : payload.furnishedStatus,
-        land_dimensions: payload.landDimensions || null,
-        zoning_type: payload.zoningType ?? null,
-        land_documentation: payload.landDocumentation ?? null,
-        additional_notes: payload.additionalNotes || null,
-        guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
-        guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
-        is_negotiable: Boolean(payload.isNegotiable),
-        price_per_sqm_minor_units: computePricePerSqmMinorUnits(
-          payload.priceMinorUnits,
-          payload.categorySlug === 'land-buy' ? payload.landSizeSqm : (payload.buildingSizeSqm ?? payload.landSizeSqm),
-        ),
-        ready_for_occupation: payload.readyForOccupation ?? null,
-        moderation_status: nextStatus,
-        published_at: nextStatus === 'pending_review' ? null : existing.publishedAt,
-        submitted_at: nextStatus === 'pending_review' ? nowIso : existing.submittedAt ?? null,
-        wizard_step: payload.wizardStep,
-      })
-      .eq('id', propertyId);
+    const updatePayload: Record<string, unknown> = {
+      agency_id: payload.agencyId ?? existing.agencyId,
+      assigned_agent_user_id: payload.assignedAgentUserId ?? existing.assignedAgentUserId ?? null,
+      category_id: catRow.id,
+      region_id: regRow.id,
+      city_id: cityRow.id,
+      title: payload.title,
+      description: payload.description,
+      property_type: payload.propertyType,
+      listing_type: payload.listingType,
+      property_condition: payload.propertyCondition,
+      advertiser_role: payload.advertiserRole,
+      price_minor_units: payload.priceMinorUnits,
+      currency_code: payload.currency,
+      rental_period: payload.listingType === 'buy' ? null : (payload.rentalPeriod ?? null),
+      division: payload.division || null,
+      subdivision: payload.subdivision || null,
+      neighbourhood: payload.neighbourhood || null,
+      street_name: payload.streetName || null,
+      address: payload.address || null,
+      street_or_landmark: payload.streetOrLandmark || null,
+      latitude: payload.latitude ?? null,
+      longitude: payload.longitude ?? null,
+      location_visibility: payload.locationVisibility,
+      location_precision: resolveEffectiveLocationPrecision(
+        payload.latitude,
+        payload.longitude,
+        payload.locationVisibility,
+      ),
+      coordinate_status:
+        (existing.latitude ?? null) === (payload.latitude ?? null) &&
+        (existing.longitude ?? null) === (payload.longitude ?? null) &&
+        existing.coordinateStatus === 'verified'
+          ? 'verified'
+          : resolveEffectiveCoordinateStatus(payload.latitude, payload.longitude),
+      coordinate_source:
+        payload.coordinateSource ??
+        (payload.latitude !== null && payload.latitude !== undefined ? 'owner_pin' : 'none'),
+      bedrooms: payload.bedrooms ?? null,
+      bathrooms: payload.bathrooms ?? null,
+      toilets: payload.toilets ?? null,
+      building_size_sqm: payload.buildingSizeSqm ?? null,
+      land_size_sqm: payload.landSizeSqm ?? null,
+      furnished_status: payload.categorySlug === 'land-buy' ? 'not_applicable' : payload.furnishedStatus,
+      land_dimensions: payload.landDimensions || null,
+      zoning_type: payload.zoningType ?? null,
+      land_documentation: payload.landDocumentation ?? null,
+      additional_notes: payload.additionalNotes || null,
+      guesthouse_max_guests: payload.guesthouseMaxGuests ?? null,
+      guesthouse_rooms_count: payload.guesthouseRoomsCount ?? null,
+      is_negotiable: Boolean(payload.isNegotiable),
+      price_per_sqm_minor_units: computePricePerSqmMinorUnits(
+        payload.priceMinorUnits,
+        payload.categorySlug === 'land-buy' ? payload.landSizeSqm : (payload.buildingSizeSqm ?? payload.landSizeSqm),
+      ),
+      ready_for_occupation: payload.readyForOccupation ?? null,
+      moderation_status: nextStatus,
+      published_at: nextStatus === 'pending_review' ? null : existing.publishedAt,
+      submitted_at: nextStatus === 'pending_review' ? nowIso : existing.submittedAt ?? null,
+      wizard_step: payload.wizardStep,
+    };
+
+    const { error: updateErr } = await executePropertyQueryWithExtendedFallback((useExtended) =>
+      serviceClient
+        .from('properties')
+        .update(useExtended ? updatePayload : stripExtendedLocationColumns(updatePayload))
+        .eq('id', propertyId),
+    );
 
     if (updateErr) {
       res.status(400).json({ error: updateErr.message });
@@ -1282,56 +1295,60 @@ export function createPhase3OwnerRouter({
         return;
       }
 
-      const { data: cloned, error: cloneErr } = await serviceClient
-        .from('properties')
-        .insert({
-          owner_user_id: userId,
-          agency_id: rawSource.agency_id,
-          category_id: rawSource.category_id,
-          country_id: rawSource.country_id,
-          region_id: rawSource.region_id,
-          city_id: rawSource.city_id,
-          title: `${String(rawSource.title)} (Copy)`.slice(0, 140),
-          description: rawSource.description,
-          property_type: rawSource.property_type,
-          listing_type: rawSource.listing_type,
-          property_condition: rawSource.property_condition ?? 'good',
-          advertiser_role: rawSource.advertiser_role ?? 'individual_owner',
-          price_minor_units: rawSource.price_minor_units,
-          currency_code: rawSource.currency_code,
-          rental_period: rawSource.rental_period,
-          division: rawSource.division ?? null,
-          subdivision: rawSource.subdivision ?? null,
-          neighbourhood: rawSource.neighbourhood,
-          street_name: rawSource.street_name ?? null,
-          address: rawSource.address,
-          street_or_landmark: rawSource.street_or_landmark ?? null,
-          latitude: rawSource.latitude,
-          longitude: rawSource.longitude,
-          location_visibility: rawSource.location_visibility ?? 'approximate',
-          location_precision: rawSource.location_precision ?? (rawSource.latitude != null ? 'approximate' : 'missing'),
-          coordinate_status: rawSource.latitude != null ? 'unverified' : 'missing',
-          coordinate_source: rawSource.coordinate_source ?? 'none',
-          bedrooms: rawSource.bedrooms,
-          bathrooms: rawSource.bathrooms,
-          toilets: rawSource.toilets,
-          land_size_sqm: rawSource.land_size_sqm,
-          building_size_sqm: rawSource.building_size_sqm,
-          furnished_status: rawSource.furnished_status,
-          land_dimensions: rawSource.land_dimensions,
-          zoning_type: rawSource.zoning_type,
-          land_documentation: rawSource.land_documentation,
-          additional_notes: rawSource.additional_notes,
-          guesthouse_max_guests: rawSource.guesthouse_max_guests,
-          guesthouse_rooms_count: rawSource.guesthouse_rooms_count,
-          availability_status: 'available',
-          moderation_status: 'draft',
-          featured_status: false,
-          published_at: null,
-          wizard_step: 9,
-        })
-        .select('id')
-        .single();
+      const clonePayload: Record<string, unknown> = {
+        owner_user_id: userId,
+        agency_id: rawSource.agency_id,
+        category_id: rawSource.category_id,
+        country_id: rawSource.country_id,
+        region_id: rawSource.region_id,
+        city_id: rawSource.city_id,
+        title: `${String(rawSource.title)} (Copy)`.slice(0, 140),
+        description: rawSource.description,
+        property_type: rawSource.property_type,
+        listing_type: rawSource.listing_type,
+        property_condition: rawSource.property_condition ?? 'good',
+        advertiser_role: rawSource.advertiser_role ?? 'individual_owner',
+        price_minor_units: rawSource.price_minor_units,
+        currency_code: rawSource.currency_code,
+        rental_period: rawSource.rental_period,
+        division: rawSource.division ?? null,
+        subdivision: rawSource.subdivision ?? null,
+        neighbourhood: rawSource.neighbourhood,
+        street_name: rawSource.street_name ?? null,
+        address: rawSource.address,
+        street_or_landmark: rawSource.street_or_landmark ?? null,
+        latitude: rawSource.latitude,
+        longitude: rawSource.longitude,
+        location_visibility: rawSource.location_visibility ?? 'approximate',
+        location_precision: rawSource.location_precision ?? (rawSource.latitude != null ? 'approximate' : 'missing'),
+        coordinate_status: rawSource.latitude != null ? 'unverified' : 'missing',
+        coordinate_source: rawSource.coordinate_source ?? 'none',
+        bedrooms: rawSource.bedrooms,
+        bathrooms: rawSource.bathrooms,
+        toilets: rawSource.toilets,
+        land_size_sqm: rawSource.land_size_sqm,
+        building_size_sqm: rawSource.building_size_sqm,
+        furnished_status: rawSource.furnished_status,
+        land_dimensions: rawSource.land_dimensions,
+        zoning_type: rawSource.zoning_type,
+        land_documentation: rawSource.land_documentation,
+        additional_notes: rawSource.additional_notes,
+        guesthouse_max_guests: rawSource.guesthouse_max_guests,
+        guesthouse_rooms_count: rawSource.guesthouse_rooms_count,
+        availability_status: 'available',
+        moderation_status: 'draft',
+        featured_status: false,
+        published_at: null,
+        wizard_step: 9,
+      };
+
+      const { data: cloned, error: cloneErr } = await executePropertyQueryWithExtendedFallback((useExtended) =>
+        serviceClient
+          .from('properties')
+          .insert(useExtended ? clonePayload : stripExtendedLocationColumns(clonePayload))
+          .select('id')
+          .single(),
+      );
 
       if (cloneErr || !cloned) {
         res.status(400).json({ error: cloneErr?.message ?? 'Unable to duplicate listing.' });

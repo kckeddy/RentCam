@@ -237,7 +237,9 @@ export function AdminConsole({
   const [agencies, setAgencies] = useState<AdminAgencyRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [listings, setListings] = useState<PropertyListing[]>([]);
-  const [listingStatusFilter, setListingStatusFilter] = useState<string>('pending_review');
+  const [listingStatusFilter, setListingStatusFilter] = useState<string>(() =>
+    initialParsed.section === 'listings' ? 'all' : 'pending_review',
+  );
   const [listingCategoryFilter, setListingCategoryFilter] = useState<string>('all');
   const [moderationMsg, setModerationMsg] = useState<string | null>(null);
   const [inspectingListing, setInspectingListing] = useState<PropertyListing | null>(null);
@@ -261,6 +263,7 @@ export function AdminConsole({
   const [accountFeedback, setAccountFeedback] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [listingsError, setListingsError] = useState<string | null>(null);
 
   // Super Admin role elevation form
   const [targetUserId, setTargetUserId] = useState('');
@@ -358,6 +361,11 @@ export function AdminConsole({
     if (item.trustSubTab) setTrustSubTab(item.trustSubTab);
     if (item.commSubTab) setCommSubTab(item.commSubTab);
     setSubNavNonce((n) => n + 1);
+    if (item.section === 'listings') {
+      setListingStatusFilter('all');
+    } else if (item.section === 'approvals') {
+      setListingStatusFilter('pending_review');
+    }
     setActiveSection(item.section);
     onCloseDrawer?.();
   }, [isSuperAdmin, onCloseDrawer]);
@@ -413,6 +421,11 @@ export function AdminConsole({
         return;
       }
       setActiveSidebarItemId(parsed.itemId);
+      if (parsed.section === 'listings') {
+        setListingStatusFilter('all');
+      } else if (parsed.section === 'approvals') {
+        setListingStatusFilter('pending_review');
+      }
       setActiveSection(parsed.section);
       if (parsed.trustSubTab) setTrustSubTab(parsed.trustSubTab);
       if (parsed.commSubTab) setCommSubTab(parsed.commSubTab);
@@ -493,24 +506,57 @@ export function AdminConsole({
         usersRes.ok ? usersRes.json() : { users: [] },
         agRes.ok ? agRes.json() : { agencies: [] },
         logRes.ok ? logRes.json() : { logs: [] },
-        listRes.ok ? listRes.json() : { listings: [] },
+        listRes.json().catch(() => ({})),
         ghRes.ok ? ghRes.json() : { guesthouses: [] },
         resRes.ok ? resRes.json() : { reservations: [] },
         repRes.ok ? repRes.json() : { reports: [] },
         dupRes.ok ? dupRes.json() : { clusters: [] },
-        locRes.ok ? locRes.json() : null,
+        locRes.json().catch(() => null),
         viewingsRes.ok ? viewingsRes.json() : { viewings: [] },
         offersRes.ok ? offersRes.json() : { offers: [] },
         modHistRes.ok ? modHistRes.json() : { history: [] },
         msgOvRes.ok ? msgOvRes.json() : null,
       ]);
 
+      const partialErrors: string[] = [];
+      if (!listRes.ok) {
+        const msg =
+          typeof listJson?.error === 'string' && listJson.error.trim()
+            ? `Failed to load property listings (${listRes.status}): ${listJson.error}`
+            : `Failed to load property listings (HTTP ${listRes.status}).`;
+        setListingsError(msg);
+        partialErrors.push(msg);
+      } else {
+        setListingsError(null);
+      }
+      if (!locRes.ok) {
+        const msg =
+          typeof locJson?.error === 'string' && locJson.error.trim()
+            ? `Failed to load location audit (${locRes.status}): ${locJson.error}`
+            : `Failed to load location audit (HTTP ${locRes.status}).`;
+        partialErrors.push(msg);
+      }
+      if (partialErrors.length > 0) {
+        setDataError(partialErrors.join(' '));
+      }
+
       setCounts(ovJson.counts);
       setAnalytics(ovJson.analytics ?? null);
       setUsers(usersJson.users ?? []);
       setAgencies(agJson.agencies ?? []);
       setAuditLogs(logJson.logs ?? []);
-      setListings(listJson.listings ?? []);
+      setListings(listRes.ok ? (listJson.listings ?? []) : []);
+      if (import.meta.env.DEV) {
+        console.info('[RENTCAM:DEV:ADMIN_UI]', {
+          responseStatus: listRes.status,
+          appliedFilters: { status: listingStatusFilter, categorySlug: listingCategoryFilter },
+          returnedCount: listRes.ok ? (listJson.listings?.length ?? 0) : 0,
+          propertyIds: listRes.ok
+            ? (listJson.listings ?? []).map((l: PropertyListing) => l.id)
+            : [],
+          error: listRes.ok ? null : (listJson?.error ?? null),
+        });
+      }
       setAdminGuesthouses(ghJson.guesthouses ?? []);
       setAdminReservations(resJson.reservations ?? []);
       setAdminReports(repJson.reports ?? []);
@@ -521,7 +567,7 @@ export function AdminConsole({
       if (msgOvJson) {
         setMessagesOversight(msgOvJson);
       }
-      if (locJson) {
+      if (locRes.ok && locJson) {
         setLocAuditSummary(locJson.summary ?? null);
         setLocAuditListings(locJson.listings ?? []);
         setLocDuplicateCoordGroups(locJson.duplicateCoordinateClusters ?? []);
@@ -1430,7 +1476,11 @@ export function AdminConsole({
                   {activeSection === 'approvals' ? 'Listing Approval Queue' : 'Property Listings'}
                 </h3>
                 <p className="text-xs text-[#4B5750]">
-                  Only listings with <code className="font-mono">moderation_status = approved</code> appear in public marketplace search.
+                  Listings with{' '}
+                  <code className="font-mono">
+                    moderation_status IN (approved, published, active, under_offer)
+                  </code>{' '}
+                  and <code className="font-mono">availability_status = available</code> appear in public marketplace search.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1448,7 +1498,7 @@ export function AdminConsole({
                   <option value="guesthouse-short-stay">Guesthouses & Short Stay</option>
                 </select>
                 <div className="flex flex-wrap gap-1.5">
-                  {(['pending_review', 'published', 'under_offer', 'sold', 'needs_correction', 'rejected', 'suspended', 'all'] as const).map((status) => (
+                  {(['all', 'pending_review', 'published', 'under_offer', 'sold', 'needs_correction', 'rejected', 'suspended', 'deleted'] as const).map((status) => (
                     <button
                       key={status}
                       type="button"
@@ -1485,7 +1535,11 @@ export function AdminConsole({
               </p>
             )}
 
-            {listings.length === 0 ? (
+            {listingsError ? (
+              <p className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs font-semibold text-[#991B1B]">
+                {listingsError}
+              </p>
+            ) : listings.length === 0 ? (
               <p className="text-sm text-[#4B5750]">
                 No property listings found for status filter "{listingStatusFilter}".
               </p>
@@ -1537,6 +1591,7 @@ export function AdminConsole({
                         <td className="py-3 pr-4 text-xs">
                           <span className="font-mono text-[#141A17]">{item.moderationStatus}</span>
                           {item.featuredStatus ? ' · Featured' : ''}
+                          {item.deletedAt ? ' · Soft-deleted' : ''}
                         </td>
                         <td className="py-3 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
