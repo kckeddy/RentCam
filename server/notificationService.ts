@@ -51,19 +51,13 @@ export interface NotificationDispatchResult {
 }
 
 export function getEmailProviderStatus(): EmailProviderStatus {
-  const apiKey = (process.env.RESEND_API_KEY ?? '').trim();
-  const fromAddress = (process.env.EMAIL_FROM_ADDRESS ?? '').trim();
-  const replyTo = (process.env.EMAIL_REPLY_TO ?? '').trim();
-  const configured = Boolean(apiKey && fromAddress);
-
   return {
-    configured,
-    provider: 'resend',
-    fromConfigured: Boolean(fromAddress),
-    replyToConfigured: Boolean(replyTo),
-    message: configured
-      ? 'Resend transactional email provider is active.'
-      : 'Email provider not yet configured. Set RESEND_API_KEY and EMAIL_FROM_ADDRESS in server secrets to enable live email delivery.',
+    configured: false,
+    provider: 'disabled',
+    fromConfigured: false,
+    replyToConfigured: false,
+    message:
+      'Custom transactional email is temporarily paused until a verified domain is configured. Authentication emails use Supabase Auth’s built-in email service; in-app notifications and messaging remain active.',
   };
 }
 
@@ -154,81 +148,23 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export async function sendResendEmail(input: {
+export async function sendTransactionalEmail(_input: {
   recipientEmail: string;
   subject: string;
   html: string;
   text: string;
-  fetchImpl?: typeof fetch;
-  maxAttempts?: number;
-  retryDelayMs?: number;
 }): Promise<{
   status: 'sent' | 'failed' | 'skipped_unconfigured';
   providerMessageId?: string;
   attemptCount: number;
   error?: string;
 }> {
-  const apiKey = (process.env.RESEND_API_KEY ?? '').trim();
-  const fromAddress = (process.env.EMAIL_FROM_ADDRESS ?? '').trim();
-  const replyTo = (process.env.EMAIL_REPLY_TO ?? '').trim();
-
-  if (!apiKey || !fromAddress) {
-    return {
-      status: 'skipped_unconfigured',
-      attemptCount: 1,
-      error: 'Resend API key or EMAIL_FROM_ADDRESS is missing.',
-    };
-  }
-
-  const doFetch = input.fetchImpl ?? fetch;
-  const maxAttempts = Math.min(Math.max(input.maxAttempts ?? 3, 1), 4);
-  const retryDelay = input.retryDelayMs ?? (process.env.VITEST ? 5 : 350);
-
-  let lastError = 'Unknown Resend delivery failure';
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      const response = await doFetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromAddress,
-          to: [input.recipientEmail],
-          ...(replyTo ? { reply_to: replyTo } : {}),
-          subject: input.subject,
-          html: input.html,
-          text: input.text,
-        }),
-      });
-
-      if (response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { id?: string };
-        return {
-          status: 'sent',
-          providerMessageId: body.id,
-          attemptCount: attempt,
-        };
-      }
-
-      const errText = await response.text().catch(() => '');
-      lastError = `HTTP ${response.status}: ${errText.slice(0, 240)}`;
-      const retryable = response.status === 429 || response.status >= 500;
-      if (!retryable || attempt === maxAttempts) {
-        return { status: 'failed', attemptCount: attempt, error: lastError };
-      }
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : 'Network error sending email';
-      if (attempt === maxAttempts) {
-        return { status: 'failed', attemptCount: attempt, error: lastError };
-      }
-    }
-
-    await new Promise((r) => setTimeout(r, retryDelay * attempt));
-  }
-
-  return { status: 'failed', attemptCount: maxAttempts, error: lastError };
+  return {
+    status: 'skipped_unconfigured',
+    attemptCount: 1,
+    error:
+      'Custom transactional email provider is temporarily paused. Auth emails use Supabase Auth’s built-in email service.',
+  };
 }
 
 export async function getUserNotificationPreferences(
@@ -406,6 +342,7 @@ export async function dispatchPlatformNotification(
     (profileRow as { preferred_language?: string } | null)?.preferred_language === 'fr' ? 'fr' : 'en';
 
   let emailStatus: string | undefined;
+  const emailProvider = getEmailProviderStatus();
   if (
     channels.email &&
     !input.skipEmail &&
@@ -413,41 +350,45 @@ export async function dispatchPlatformNotification(
     recipientEmail &&
     !recipientEmail.endsWith('.local')
   ) {
-    const title = lang === 'fr' ? input.titleFr : input.titleEn;
-    const body = lang === 'fr' ? input.bodyFr : input.bodyEn;
-    const tpl = buildTransactionalEmailTemplate({
-      recipientName,
-      language: lang,
-      title,
-      body,
-      actionUrl,
-      category,
-    });
+    if (!emailProvider.configured) {
+      emailStatus = 'skipped_unconfigured';
+    } else {
+      const title = lang === 'fr' ? input.titleFr : input.titleEn;
+      const body = lang === 'fr' ? input.bodyFr : input.bodyEn;
+      const tpl = buildTransactionalEmailTemplate({
+        recipientName,
+        language: lang,
+        title,
+        body,
+        actionUrl,
+        category,
+      });
 
-    const emailRes = await sendResendEmail({
-      recipientEmail,
-      subject: tpl.subject,
-      html: tpl.html,
-      text: tpl.text,
-    });
-    emailStatus = emailRes.status;
-
-    await serviceClient
-      .from('email_delivery_logs')
-      .insert({
-        recipient_user_id: input.userId,
-        recipient_email: recipientEmail,
-        notification_id: notificationId ?? null,
-        event_type: input.type,
-        provider: 'resend',
-        provider_message_id: emailRes.providerMessageId ?? null,
+      const emailRes = await sendTransactionalEmail({
+        recipientEmail,
         subject: tpl.subject,
-        status: emailRes.status,
-        attempt_count: emailRes.attemptCount,
-        last_error: emailRes.error ?? null,
-        sent_at: emailRes.status === 'sent' ? new Date().toISOString() : null,
-      })
-      .then(() => undefined, () => undefined);
+        html: tpl.html,
+        text: tpl.text,
+      });
+      emailStatus = emailRes.status;
+
+      await serviceClient
+        .from('email_delivery_logs')
+        .insert({
+          recipient_user_id: input.userId,
+          recipient_email: recipientEmail,
+          notification_id: notificationId ?? null,
+          event_type: input.type,
+          provider: emailProvider.provider,
+          provider_message_id: emailRes.providerMessageId ?? null,
+          subject: tpl.subject,
+          status: emailRes.status,
+          attempt_count: emailRes.attemptCount,
+          last_error: emailRes.error ?? null,
+          sent_at: emailRes.status === 'sent' ? new Date().toISOString() : null,
+        })
+        .then(() => undefined, () => undefined);
+    }
   }
 
   let pushSentCount = 0;

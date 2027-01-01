@@ -169,6 +169,13 @@ export const RentcamSymbolMark: React.FC<{
  * - 'stacked' : Vertical centered emblem + wordmark + tagline (startup/auth/splash)
  * Always transparent background with exact #14532D / #F28C28 / #FFFFFF proportions.
  */
+function resolveBrandDisplayClass(className: string): string {
+  const hasBaseDisplay = /(?:^|\s)(?:hidden|block|inline-block|inline|flex|inline-flex|grid|inline-grid)(?:\s|$)/.test(
+    className,
+  );
+  return hasBaseDisplay ? '' : 'inline-flex';
+}
+
 export const RentcamBrand: React.FC<RentcamBrandProps> = ({
   variant = 'full',
   size = 'md',
@@ -180,12 +187,13 @@ export const RentcamBrand: React.FC<RentcamBrandProps> = ({
   animateStartup = false,
 }) => {
   const isDark = tone === 'dark';
+  const displayClass = resolveBrandDisplayClass(className);
 
   if (variant === 'symbol') {
     return (
       <span
         aria-label="RENTCAM"
-        className={`inline-flex shrink-0 items-center justify-center select-none ${
+        className={`${displayClass} shrink-0 items-center justify-center select-none ${
           animateStartup ? 'rentcam-startup-seq-symbol' : ''
         } ${className}`}
       >
@@ -197,7 +205,7 @@ export const RentcamBrand: React.FC<RentcamBrandProps> = ({
   if (variant === 'stacked') {
     return (
       <span
-        className={`inline-flex flex-col items-center text-center select-none ${className}`}
+        className={`${displayClass} flex-col items-center text-center select-none ${className}`}
         aria-label={`RENTCAM — ${tagline}`}
       >
         <span className={animateStartup ? 'rentcam-startup-seq-symbol' : ''}>
@@ -247,7 +255,7 @@ export const RentcamBrand: React.FC<RentcamBrandProps> = ({
   const showTagline = variant === 'tagline';
 
   return (
-    <span className={`inline-flex shrink-0 items-center ${gapClass} select-none ${className}`}>
+    <span className={`${displayClass} shrink-0 items-center ${gapClass} select-none ${className}`}>
       <RentcamSymbolMark size={symbolPx} tone={tone} className={symbolClassName} />
       <span className="flex flex-col leading-none">
         <span className="inline-flex items-center gap-2.5">

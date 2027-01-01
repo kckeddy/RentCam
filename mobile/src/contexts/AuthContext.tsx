@@ -4,6 +4,10 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AccountCategory, AppRole, SupportedLanguage, UserProfile } from '../../../shared/types/domain';
 import { canSelfAssignCategory } from '../../../shared/security/rbac';
+import {
+  classifySignupEmailError,
+  isDuplicateSignupResponse,
+} from '../../../shared/validation/cameroon';
 
 interface AuthContextValue {
   session: Session | null;
@@ -24,7 +28,10 @@ interface AuthContextValue {
     preferredLanguage: SupportedLanguage;
   }) => Promise<{ error?: string; needsEmailVerification?: boolean }>;
   signOut: () => Promise<void>;
-  resendVerificationEmail: (email: string) => Promise<{ error?: string }>;
+  resendVerificationEmail: (
+    email: string,
+    preferredLanguage?: SupportedLanguage,
+  ) => Promise<{ error?: string }>;
   sendPasswordResetEmail: (email: string) => Promise<{ error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ error?: string }>;
   adoptAccountCategory: (category: AccountCategory) => Promise<{ error?: string }>;
@@ -154,19 +161,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     preferredLanguage: SupportedLanguage;
   }) => {
     if (!supabase) return { error: 'Supabase is not configured in mobile environment.' };
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: 'rentcam://auth/callback',
-        data: {
-          full_name: fullName.trim(),
-          preferred_language: preferredLanguage,
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: 'rentcam://auth/callback',
+          data: {
+            full_name: fullName.trim(),
+            preferred_language: preferredLanguage,
+          },
         },
-      },
-    });
-    if (error) return { error: error.message };
-    return { needsEmailVerification: !data.session };
+      });
+      if (error) {
+        return { error: classifySignupEmailError(error, preferredLanguage).message };
+      }
+      if (data.session) {
+        return { needsEmailVerification: false };
+      }
+      if (isDuplicateSignupResponse(data)) {
+        return {
+          error: classifySignupEmailError({ code: 'user_already_exists' }, preferredLanguage).message,
+        };
+      }
+      if (!data.user) {
+        return {
+          error:
+            preferredLanguage === 'fr'
+              ? 'Impossible de confirmer la création du compte. Veuillez réessayer.'
+              : 'Unable to confirm account creation. Please try again.',
+        };
+      }
+      return { needsEmailVerification: true };
+    } catch (err) {
+      return {
+        error: classifySignupEmailError(
+          err instanceof Error ? { message: err.message } : undefined,
+          preferredLanguage,
+        ).message,
+      };
+    }
   };
 
   const signOut = async () => {
@@ -176,14 +210,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRoles([]);
   };
 
-  const resendVerificationEmail = async (email: string) => {
+  const resendVerificationEmail = async (
+    email: string,
+    preferredLanguage: SupportedLanguage = 'en',
+  ) => {
     if (!supabase) return { error: 'Supabase is not configured.' };
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: email.trim(),
-      options: { emailRedirectTo: 'rentcam://auth/callback' },
-    });
-    return error ? { error: error.message } : {};
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: 'rentcam://auth/callback' },
+      });
+      if (error) {
+        return { error: classifySignupEmailError(error, preferredLanguage).message };
+      }
+      return {};
+    } catch (err) {
+      return {
+        error: classifySignupEmailError(
+          err instanceof Error ? { message: err.message } : undefined,
+          preferredLanguage,
+        ).message,
+      };
+    }
   };
 
   const sendPasswordResetEmail = async (email: string) => {

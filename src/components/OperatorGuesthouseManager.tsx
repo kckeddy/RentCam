@@ -1101,7 +1101,7 @@ export function OperatorGuesthouseManager({
                       </>
                     )}
                     {(r.status === 'pending' || r.status === 'accepted') && (
-                      <div className="flex flex-1 items-center gap-2">
+                      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-1 sm:flex-nowrap">
                         <input
                           type="text"
                           value={rejectReasons[r.id] ?? ''}
@@ -1109,12 +1109,12 @@ export function OperatorGuesthouseManager({
                             setRejectReasons((prev) => ({ ...prev, [r.id]: e.target.value }))
                           }
                           placeholder="Reason if declining..."
-                          className="min-w-[160px] flex-1 rounded-lg border border-[#E2E4DF] px-2.5 py-1.5 text-xs"
+                          className="min-h-[40px] w-full min-w-0 rounded-lg border border-[#E2E4DF] px-2.5 py-1.5 text-xs sm:min-h-[34px] sm:min-w-[160px] sm:flex-1"
                         />
                         <button
                           type="button"
                           onClick={() => handleTransitionReservation(r.id, 'rejected')}
-                          className="rounded-lg border border-[#FCA5A5] px-3 py-1.5 text-xs font-semibold text-[#B91C1C]"
+                          className="min-h-[40px] shrink-0 rounded-lg border border-[#FCA5A5] px-3 py-1.5 text-xs font-semibold text-[#B91C1C] sm:min-h-[34px]"
                         >
                           {t.hospitality.rejectRequestAction}
                         </button>

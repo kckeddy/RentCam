@@ -344,3 +344,265 @@ export const agencyCreationSchema = z.object({
   addressLine: z.string().trim().max(200).optional(),
   description: z.string().trim().max(600).optional(),
 });
+
+export type SignupEmailErrorKind =
+  | 'email_not_confirmed'
+  | 'email_send_failed'
+  | 'rate_limited'
+  | 'already_registered'
+  | 'invalid_redirect'
+  | 'weak_password'
+  | 'invalid_email'
+  | 'generic';
+
+export interface SignupEmailErrorInfo {
+  kind: SignupEmailErrorKind;
+  message: string;
+  canResend: boolean;
+}
+
+export const PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL = 'https://rentcam-public.pages.dev';
+
+export function buildEmailConfirmationRedirectUrl(origin?: string): string {
+  const trimmed = (origin ?? '').trim();
+  if (!trimmed) return '/';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '/';
+    }
+    return `${parsed.origin}/`;
+  } catch {
+    return '/';
+  }
+}
+
+export function isDuplicateSignupResponse(
+  data:
+    | {
+        user?: { identities?: unknown[] | null } | null;
+        session?: unknown | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!data || data.session || !data.user) return false;
+  return Array.isArray(data.user.identities) && data.user.identities.length === 0;
+}
+
+export function classifySignupEmailError(
+  err: { message?: string; code?: string; status?: number } | null | undefined,
+  language: 'en' | 'fr' = 'en',
+): SignupEmailErrorInfo {
+  const rawMessage = (err?.message ?? '').trim();
+  const code = (err?.code ?? '').trim().toLowerCase();
+  const status = typeof err?.status === 'number' ? err.status : undefined;
+  const lower = rawMessage.toLowerCase();
+
+  if (
+    code === 'user_already_exists' ||
+    code === 'email_exists' ||
+    /already registered|already exists|duplicate/.test(lower)
+  ) {
+    return {
+      kind: 'already_registered',
+      canResend: false,
+      message:
+        language === 'fr'
+          ? 'Un compte existe déjà avec cette adresse e-mail. Veuillez vous connecter ou réinitialiser votre mot de passe.'
+          : 'An account with this email address already exists. Please sign in or reset your password instead.',
+    };
+  }
+
+  if (
+    code === 'email_not_confirmed' ||
+    /email not confirmed|confirm your email|email address is not confirmed/.test(lower)
+  ) {
+    return {
+      kind: 'email_not_confirmed',
+      canResend: true,
+      message:
+        language === 'fr'
+          ? 'Votre adresse e-mail n’est pas encore vérifiée. Ouvrez le lien de confirmation reçu par e-mail ou demandez un nouvel envoi ci-dessous.'
+          : 'Your email address has not been verified yet. Please click the confirmation link sent to your inbox, or request a new one below.',
+    };
+  }
+
+  if (
+    status === 429 ||
+    code === 'over_email_send_rate_limit' ||
+    code === 'over_request_rate_limit' ||
+    /rate limit|too many requests|for security purposes.*after/.test(lower)
+  ) {
+    return {
+      kind: 'rate_limited',
+      canResend: true,
+      message:
+        language === 'fr'
+          ? 'Trop de demandes d’e-mail en peu de temps. Veuillez patienter avant de renvoyer le lien.'
+          : 'Too many email requests were made in a short time. Please wait a moment before trying again.',
+    };
+  }
+
+  if (
+    /only send testing emails|verify a domain|domain is not verified|testing emails to your own email/.test(
+      lower,
+    )
+  ) {
+    return {
+      kind: 'email_send_failed',
+      canResend: true,
+      message:
+        language === 'fr'
+          ? 'Le service d’e-mail configuré n’est pas autorisé à envoyer à cette adresse (domaine ou expéditeur non vérifié). Votre action n’est pas terminée tant que l’e-mail n’est pas reçu et validé.'
+          : 'The configured email sender is not authorized to deliver to this address (sender or domain verification required). Please try again once email delivery is verified.',
+    };
+  }
+
+  if (
+    /error sending (?:confirmation|recovery|magic link|invite)?\s*email|smtp|mail server|email delivery|mailer|failed to send.*email/.test(
+      lower,
+    ) ||
+    (status === 500 && code === 'unexpected_failure' && /email|mail|smtp|confirm/.test(lower))
+  ) {
+    return {
+      kind: 'email_send_failed',
+      canResend: true,
+      message:
+        language === 'fr'
+          ? 'Impossible d’envoyer l’e-mail via le serveur SMTP configuré dans Supabase Auth. Votre demande n’est pas terminée tant que l’e-mail n’est pas livré. Veuillez réessayer dans quelques instants ou vérifier la configuration SMTP.'
+          : 'The email could not be sent by the SMTP service configured in Supabase Auth. Your request is not complete until the email is delivered and confirmed. Please wait a moment and try again.',
+    };
+  }
+
+  if (/redirect.*(not allowed|invalid|url)|invalid redirect/.test(lower)) {
+    return {
+      kind: 'invalid_redirect',
+      canResend: false,
+      message:
+        language === 'fr'
+          ? 'L’URL de redirection de confirmation n’est pas autorisée dans la configuration d’authentification.'
+          : 'The confirmation redirect URL is not currently allowed in the authentication configuration.',
+    };
+  }
+
+  if (
+    code === 'weak_password' ||
+    /password.*(weak|short|at least|characters|strength)/.test(lower)
+  ) {
+    return {
+      kind: 'weak_password',
+      canResend: false,
+      message:
+        language === 'fr'
+          ? 'Ce mot de passe est trop faible. Utilisez au moins 8 caractères avec une majuscule et un chiffre.'
+          : 'This password is too weak. Use at least 8 characters including an uppercase letter and a number.',
+    };
+  }
+
+  if (
+    /invalid email|unable to validate email/.test(lower) ||
+    (code === 'validation_failed' && /email/.test(lower))
+  ) {
+    return {
+      kind: 'invalid_email',
+      canResend: false,
+      message:
+        language === 'fr'
+          ? 'Veuillez saisir une adresse e-mail valide.'
+          : 'Please enter a valid email address.',
+    };
+  }
+
+  return {
+    kind: 'generic',
+    canResend: false,
+    message:
+      rawMessage ||
+      (language === 'fr'
+        ? 'Impossible de finaliser la demande pour le moment. Veuillez réessayer.'
+        : 'Unable to complete the request right now. Please try again.'),
+  };
+}
+
+export interface EmailVerificationCallbackResult {
+  status: 'none' | 'verified' | 'error';
+  errorCode?: string;
+  errorDescription?: string;
+}
+
+const VERIFIED_CALLBACK_TYPES = new Set(['signup', 'email', 'email_change']);
+const AUTH_CALLBACK_PARAM_KEYS = [
+  'error',
+  'error_code',
+  'error_description',
+  'type',
+  'access_token',
+  'refresh_token',
+  'provider_token',
+  'provider_refresh_token',
+  'expires_in',
+  'expires_at',
+  'token_type',
+];
+
+export function parseEmailVerificationCallback(
+  search: string,
+  hash: string,
+): EmailVerificationCallbackResult {
+  const searchParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+
+  const errorCode =
+    hashParams.get('error_code') ||
+    searchParams.get('error_code') ||
+    hashParams.get('error') ||
+    searchParams.get('error');
+  const errorDescription =
+    hashParams.get('error_description') || searchParams.get('error_description');
+
+  if (errorCode || errorDescription) {
+    return {
+      status: 'error',
+      errorCode: errorCode || undefined,
+      errorDescription: errorDescription
+        ? errorDescription.replace(/\+/g, ' ').trim()
+        : undefined,
+    };
+  }
+
+  const callbackType = (hashParams.get('type') || searchParams.get('type') || '').toLowerCase();
+  if (VERIFIED_CALLBACK_TYPES.has(callbackType)) {
+    return { status: 'verified' };
+  }
+
+  return { status: 'none' };
+}
+
+export function stripAuthCallbackParams(
+  search: string,
+  hash: string,
+): { search: string; hash: string; hadAuthParams: boolean } {
+  const searchParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+  let hadAuthParams = false;
+
+  for (const key of AUTH_CALLBACK_PARAM_KEYS) {
+    if (searchParams.has(key)) {
+      searchParams.delete(key);
+      hadAuthParams = true;
+    }
+    if (hashParams.has(key)) {
+      hashParams.delete(key);
+      hadAuthParams = true;
+    }
+  }
+
+  const nextSearch = searchParams.toString();
+  const nextHash = hashParams.toString();
+  return {
+    search: nextSearch ? `?${nextSearch}` : '',
+    hash: nextHash ? `#${nextHash}` : '',
+    hadAuthParams,
+  };
+}

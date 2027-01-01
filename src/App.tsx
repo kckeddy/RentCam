@@ -8,7 +8,7 @@ import {
   subscribeWebSupabaseChange,
 } from './lib/supabase';
 import { MarketplacePortal, type PortalNavigationRequest } from './components/MarketplacePortal';
-import { PublicAccountModal } from './components/PublicAccountModal';
+import { PublicAccountModal, type PublicAuthView } from './components/PublicAccountModal';
 import { PublicBottomNav } from './components/navigation/PublicBottomNav';
 import { PublicSidebarDrawer } from './components/navigation/PublicSidebarDrawer';
 import { RentcamBrand, RovanSignature } from './components/brand/RentcamBrand';
@@ -22,6 +22,11 @@ import {
   type PublicBottomNavId,
   type PublicSidebarItemId,
 } from '../shared/navigation/navigationConfig';
+import {
+  parseEmailVerificationCallback,
+  stripAuthCallbackParams,
+  type EmailVerificationCallbackResult,
+} from '../shared/validation/cameroon';
 import type { NotificationRecord } from '../shared/types/communication';
 import type { AppRole, SupportedLanguage, UserProfile } from '../shared/types/domain';
 
@@ -74,6 +79,10 @@ export default function App() {
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountModalSection, setAccountModalSection] = useState<PublicAccountSection>('profile');
+  const [accountModalAuthView, setAccountModalAuthView] = useState<PublicAuthView>('login');
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [emailVerifyBanner, setEmailVerifyBanner] =
+    useState<EmailVerificationCallbackResult | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pendingListRedirect, setPendingListRedirect] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -97,6 +106,34 @@ export default function App() {
     pendingListRedirectRef.current = pendingListRedirect;
   }, [pendingListRedirect]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const callbackResult = parseEmailVerificationCallback(
+      window.location.search,
+      window.location.hash,
+    );
+    if (callbackResult.status !== 'none') {
+      setEmailVerifyBanner(callbackResult);
+    }
+    const searchType = new URLSearchParams(window.location.search).get('type');
+    const hashType = new URLSearchParams(
+      window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash,
+    ).get('type');
+    if ((hashType || searchType || '').toLowerCase() === 'recovery') {
+      setPasswordRecoveryMode(true);
+      setAccountModalOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || authChecking) return;
+    const cleaned = stripAuthCallbackParams(window.location.search, window.location.hash);
+    if (cleaned.hadAuthParams) {
+      const nextUrl = `${window.location.pathname}${cleaned.search}${cleaned.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [authChecking]);
+
   const t = getTranslations(language);
 
   const refreshSessionState = useCallback(async () => {
@@ -110,6 +147,20 @@ export default function App() {
 
     const { data } = await client.auth.getSession();
     const activeSession = data.session;
+
+    // Defensive check: never keep an unverified email/password session active in protected features
+    if (
+      activeSession?.user &&
+      activeSession.user.app_metadata?.provider === 'email' &&
+      !activeSession.user.email_confirmed_at
+    ) {
+      await client.auth.signOut().catch(() => undefined);
+      setSession(null);
+      setProfile(null);
+      setRoles([]);
+      return;
+    }
+
     setSession(activeSession);
 
     if (!activeSession?.access_token) {
@@ -192,9 +243,13 @@ export default function App() {
       if (unsubscribeAuth) return;
       const client = getWebSupabaseClient();
       if (!client) return;
-      const { data: sub } = client.auth.onAuthStateChange((_ev, nextSession) => {
+      const { data: sub } = client.auth.onAuthStateChange((ev, nextSession) => {
+        if (ev === 'PASSWORD_RECOVERY') {
+          setPasswordRecoveryMode(true);
+          setAccountModalOpen(true);
+        }
         refreshSessionState();
-        if (nextSession && pendingListRedirectRef.current) {
+        if (nextSession && pendingListRedirectRef.current && ev !== 'PASSWORD_RECOVERY') {
           setAccountModalOpen(false);
         }
       });
@@ -563,11 +618,11 @@ export default function App() {
             onExited={handleStartupExited}
           />
         )}
-        <div className="min-h-screen bg-[#F7F7F5] text-[#141A17] rentcam-fade-in">
+        <div className="min-h-screen w-full max-w-full bg-[#F7F7F5] text-[#141A17] rentcam-fade-in">
           {/* Strict Public Marketplace Top Bar — zero admin routes or internal tooling */}
-          <header className="sticky top-0 z-30 border-b border-[#E2E4DF] bg-white/95 backdrop-blur-md">
-            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
-              <div className="flex items-center gap-2.5 sm:gap-3.5">
+          <header className="sticky top-0 z-30 border-b border-[#E2E4DF] bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-6 sm:px-6 sm:py-3.5">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
@@ -584,10 +639,17 @@ export default function App() {
                     navigatePortal({ view: 'home' });
                   }}
                   aria-label="RENTCAM Home"
-                  className="inline-flex shrink-0 items-center rounded-lg py-1 rentcam-press"
+                  className="inline-flex min-w-0 shrink-0 items-center rounded-lg py-1 rentcam-press"
                 >
-                  <RentcamBrand variant="symbol" size="sm" className="sm:hidden" priority />
-                  <RentcamBrand variant="full" size="md" className="hidden sm:inline-flex" priority />
+                  <span className="inline-flex min-[380px]:hidden">
+                    <RentcamBrand variant="symbol" size="sm" priority />
+                  </span>
+                  <span className="hidden min-[380px]:inline-flex sm:hidden">
+                    <RentcamBrand variant="compact" size="xs" priority />
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <RentcamBrand variant="full" size="md" priority />
+                  </span>
                 </a>
               </div>
 
@@ -669,13 +731,13 @@ export default function App() {
                 </button>
               </nav>
 
-              <div className="relative flex shrink-0 items-center gap-2.5">
-                <div className="flex items-center gap-1 rounded-lg bg-[#EFEFEA] p-1">
+              <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+                <div className="flex items-center gap-0.5 rounded-lg bg-[#EFEFEA] p-0.5 sm:gap-1 sm:p-1">
                   <button
                     type="button"
                     onClick={() => setLanguage('en')}
-                    className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'en' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
+                    className={`min-h-[36px] min-w-[32px] whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold sm:min-h-[32px] ${
+                      language === 'en' ? 'bg-white text-[#141A17] shadow-2xs' : 'text-[#4B5750]'
                     }`}
                   >
                     EN
@@ -683,8 +745,8 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setLanguage('fr')}
-                    className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'fr' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
+                    className={`min-h-[36px] min-w-[32px] whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold sm:min-h-[32px] ${
+                      language === 'fr' ? 'bg-white text-[#141A17] shadow-2xs' : 'text-[#4B5750]'
                     }`}
                   >
                     FR
@@ -702,7 +764,7 @@ export default function App() {
                     loadHeaderUnreadCounts();
                   }}
                   aria-label={t.communication.notificationsTab}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E4DF] bg-white text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
+                  className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E4DF] bg-white text-[#141A17] hover:border-[#14532D] hover:bg-[#ECF5EF] rentcam-press"
                 >
                   <Bell className="h-4 w-4 text-[#14532D]" />
                   {unreadNotifications > 0 && (
@@ -713,7 +775,7 @@ export default function App() {
                 </button>
 
                 {bellOpen && session && (
-                  <div className="absolute right-0 top-12 z-50 w-80 max-w-[90vw] rounded-2xl border border-[#E2E4DF] bg-white p-3.5 shadow-xl rentcam-dropdown-in">
+                  <div className="absolute right-0 top-13 z-50 w-[min(320px,calc(100vw-32px))] rounded-2xl border border-[#E2E4DF] bg-white p-3.5 shadow-xl rentcam-dropdown-in">
                     <div className="flex items-center justify-between border-b border-[#EFEFEA] pb-2">
                       <span className="font-display text-xs font-bold text-[#141A17]">
                         {t.communication.notificationCentreTitle} ({unreadNotifications})
@@ -817,7 +879,61 @@ export default function App() {
             )}
           </header>
 
-          <main id="top" className="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-10">
+          <main id="top" className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 pb-24 sm:px-6 sm:py-8 md:pb-10">
+            {emailVerifyBanner && emailVerifyBanner.status !== 'none' && (
+              <div
+                role={emailVerifyBanner.status === 'verified' ? 'status' : 'alert'}
+                className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                  emailVerifyBanner.status === 'verified'
+                    ? 'border-[#14532D]/30 bg-[#ECF5EF] text-[#14532D]'
+                    : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    {emailVerifyBanner.status === 'verified'
+                      ? language === 'fr'
+                        ? 'Votre adresse e-mail est vérifiée !'
+                        : 'Your email address has been verified!'
+                      : language === 'fr'
+                        ? 'Lien de confirmation invalide ou expiré'
+                        : 'Confirmation link is invalid or expired'}
+                  </p>
+                  <p className="opacity-90">
+                    {emailVerifyBanner.status === 'verified'
+                      ? language === 'fr'
+                        ? 'Votre compte RENTCAM est maintenant actif. Vous pouvez vous connecter ou continuer votre navigation.'
+                        : 'Your RENTCAM account is now active. You can sign in or continue exploring.'
+                      : emailVerifyBanner.errorDescription ||
+                        (language === 'fr'
+                          ? 'Veuillez demander un nouveau lien de confirmation depuis votre espace compte.'
+                          : 'Please request a fresh confirmation email from your account dialog.')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {emailVerifyBanner.status === 'error' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountModalAuthView('verify');
+                        setAccountModalSection('profile');
+                        setAccountModalOpen(true);
+                      }}
+                      className="rounded-lg bg-[#14532D] px-3 py-1.5 font-semibold text-white hover:bg-[#0F4224]"
+                    >
+                      {t.auth.resendVerification}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEmailVerifyBanner(null)}
+                    className="rounded-lg border border-current/25 bg-white/70 px-2.5 py-1.5 font-semibold hover:bg-white"
+                  >
+                    {language === 'fr' ? 'Fermer' : 'Dismiss'}
+                  </button>
+                </div>
+              </div>
+            )}
             <MarketplacePortal
               language={language}
               session={session}
@@ -838,8 +954,8 @@ export default function App() {
             />
           </main>
 
-          <footer className="mt-10 border-t border-[#E2E4DF] bg-white pb-24 md:mt-16 md:pb-6">
-            <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-5 px-6 py-7 text-xs text-[#4B5750] md:flex-row md:items-center">
+          <footer className="mt-10 border-t border-[#E2E4DF] bg-white pb-[calc(6rem+env(safe-area-inset-bottom))] md:mt-16 md:pb-6">
+            <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-5 px-4 py-7 text-xs text-[#4B5750] sm:px-6 md:flex-row md:items-center">
               <div className="flex flex-wrap items-center gap-4">
                 <RentcamBrand variant="tagline" size="sm" tagline={t.brand.tagline} />
                 <span className="hidden h-7 w-px bg-[#E2E4DF] md:inline-block" aria-hidden="true" />
@@ -885,7 +1001,17 @@ export default function App() {
             profile={profile}
             roles={roles}
             initialSection={accountModalSection}
-            onClose={() => setAccountModalOpen(false)}
+            initialAuthView={accountModalAuthView}
+            passwordRecoveryMode={passwordRecoveryMode}
+            onPasswordRecoveryComplete={() => {
+              setPasswordRecoveryMode(false);
+              setAccountModalOpen(false);
+            }}
+            onClose={() => {
+              setAccountModalOpen(false);
+              setAccountModalAuthView('login');
+              setPasswordRecoveryMode(false);
+            }}
             onSessionRefresh={refreshSessionState}
           />
         </div>

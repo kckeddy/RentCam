@@ -28,12 +28,30 @@
     --rentcam-duration-base: 220ms;
   }
 
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--rentcam-white);
     color: var(--rentcam-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  img,
+  video,
+  canvas {
+    max-width: 100%;
   }
 
   h1, h2, h3, .font-display {

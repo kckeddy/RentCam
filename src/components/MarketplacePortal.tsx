@@ -1033,14 +1033,14 @@ export function MarketplacePortal({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-wrap">
           <button
             type="button"
             onClick={() => setLocationPickerOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold text-[#141A17]"
+            className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs font-semibold text-[#141A17] sm:flex-none sm:justify-start"
           >
-            <MapPin className="h-3.5 w-3.5 text-[#14532D]" />
-            <span>
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
+            <span className="truncate">
               {language === 'fr' ? selectedCityObj.nameFr : selectedCityObj.nameEn} ({selectedRegionCode})
             </span>
           </button>
@@ -1048,9 +1048,9 @@ export function MarketplacePortal({
           <button
             type="button"
             onClick={handleStartListProperty}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F28C28] px-3.5 py-2 text-xs font-semibold text-[#141A17] hover:bg-[#DC7818]"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#F28C28] px-3.5 py-2 text-xs font-bold text-[#141A17] hover:bg-[#DC7818] rentcam-press"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>{t.owner.listYourProperty}</span>
           </button>
         </div>
@@ -1107,7 +1107,7 @@ export function MarketplacePortal({
 
       {/* Search Bar with Live Location Autocomplete & Near Me Trigger (Home & Explore) */}
       {(view === 'home' || view === 'explore') && (
-        <div className="relative rounded-xl border border-[#E2E4DF] bg-white p-4">
+        <div className="relative w-full min-w-0 rounded-xl border border-[#E2E4DF] bg-white p-3.5 sm:p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1161,9 +1161,9 @@ export function MarketplacePortal({
               setPage(1);
               setView('explore');
             }}
-            className="flex flex-wrap items-center gap-2.5"
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
           >
-            <div className="relative flex min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5">
+            <div className="relative flex min-h-[44px] w-full min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5">
               <Search className="h-4 w-4 shrink-0 text-[#4B5750]" />
               <input
                 type="text"
@@ -1174,7 +1174,7 @@ export function MarketplacePortal({
                   setShowSuggestions(true);
                 }}
                 placeholder={t.geo.searchLocationPlaceholder}
-                className="w-full bg-transparent text-sm text-[#141A17] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-sm text-[#141A17] placeholder:text-[#66716B] focus:outline-none"
               />
               {searchInput && (
                 <button
@@ -1184,44 +1184,46 @@ export function MarketplacePortal({
                     setLocationSuggestions([]);
                   }}
                   aria-label={t.marketplace.clearSearch}
-                  className="text-xs font-semibold text-[#4B5750]"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-xs font-semibold text-[#4B5750]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setNearMePromptOpen((v) => !v)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
-                nearMeCoords
-                  ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
-                  : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D]'
-              }`}
-            >
-              <Navigation className="h-3.5 w-3.5" />
-              <span>{t.geo.nearMe}</span>
-            </button>
+            <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
+              <button
+                type="button"
+                onClick={() => setNearMePromptOpen((v) => !v)}
+                className={`inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs font-semibold transition-colors sm:shrink-0 sm:whitespace-nowrap sm:px-3.5 ${
+                  nearMeCoords
+                    ? 'border-[#14532D] bg-[#ECF5EF] text-[#14532D]'
+                    : 'border-[#E2E4DF] bg-[#F7F7F5] text-[#141A17] hover:border-[#14532D]'
+                }`}
+              >
+                <Navigation className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.geo.nearMe}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setExploreDisplayMode('map');
-                setView('explore');
-              }}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3.5 py-2.5 text-xs font-semibold text-[#14532D] hover:border-[#14532D]"
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              <span>{t.geo.mapView}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setExploreDisplayMode('map');
+                  setView('explore');
+                }}
+                className="inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-2 py-2.5 text-xs font-semibold text-[#14532D] hover:border-[#14532D] sm:shrink-0 sm:whitespace-nowrap sm:px-3.5"
+              >
+                <MapIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.geo.mapView}</span>
+              </button>
 
-            <button
-              type="submit"
-              className="shrink-0 whitespace-nowrap rounded-lg bg-[#14532D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224]"
-            >
-              Search
-            </button>
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] min-w-0 items-center justify-center rounded-lg bg-[#14532D] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#0F4224] sm:shrink-0 sm:whitespace-nowrap sm:px-5 sm:text-sm"
+              >
+                {language === 'fr' ? 'Rechercher' : 'Search'}
+              </button>
+            </div>
           </form>
 
           {/* Location Autocomplete Dropdown */}
@@ -1395,7 +1397,7 @@ export function MarketplacePortal({
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
               {(
                 [
                   {
@@ -1511,9 +1513,9 @@ export function MarketplacePortal({
               <button
                 type="button"
                 onClick={handleStartListProperty}
-                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-bold text-[#141A17] shadow-sm hover:bg-[#DC7818] rentcam-press"
+                className="inline-flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-bold text-[#141A17] shadow-sm hover:bg-[#DC7818] sm:w-auto rentcam-press"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 shrink-0" />
                 <span>{t.owner.listYourProperty}</span>
               </button>
             </div>
@@ -1808,7 +1810,7 @@ export function MarketplacePortal({
                 </select>
               </>
             )}
-            <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#14532D]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#14532D] sm:ml-auto">
               <input
                 type="checkbox"
                 checked={verifiedOnly}
@@ -1816,7 +1818,7 @@ export function MarketplacePortal({
                   setVerifiedOnly(e.target.checked);
                   setPage(1);
                 }}
-                className="h-3.5 w-3.5 accent-[#F28C28]"
+                className="h-4 w-4 accent-[#F28C28]"
               />
               <span>{language === 'fr' ? 'Vérifiés uniquement' : 'Verified only'}</span>
             </label>
@@ -2309,9 +2311,9 @@ export function MarketplacePortal({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start">
               {/* View Switcher: Split / Map / List */}
-              <div className="inline-flex rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-0.5">
+              <div className="inline-flex max-w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] p-0.5">
                 {(
                   [
                     { id: 'split', label: t.geo.splitView, icon: LayoutGrid },
@@ -2326,11 +2328,11 @@ export function MarketplacePortal({
                       key={mode.id}
                       type="button"
                       onClick={() => setExploreDisplayMode(mode.id)}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                         active ? 'bg-[#14532D] text-white' : 'text-[#4B5750] hover:text-[#141A17]'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
                       <span>{mode.label}</span>
                     </button>
                   );
@@ -2343,7 +2345,7 @@ export function MarketplacePortal({
                   setSort(e.target.value as PropertySortOption);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
+                className="min-h-[40px] max-w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#141A17]"
               >
                 {nearMeCoords && <option value="nearest">{t.geo.sortNearest}</option>}
                 <option value="newest">{t.marketplace.sortNewest}</option>

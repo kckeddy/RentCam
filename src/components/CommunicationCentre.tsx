@@ -1037,7 +1037,7 @@ export function CommunicationCentre({
               {/* Composer */}
               <form
                 onSubmit={handleSendMessage}
-                className="flex items-center gap-2 border-t border-[#EFEFEA] p-3"
+                className="flex items-center gap-1.5 border-t border-[#EFEFEA] p-2.5 sm:gap-2 sm:p-3"
               >
                 <input
                   ref={fileInputRef}
@@ -1051,7 +1051,8 @@ export function CommunicationCentre({
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
                   title={t.communication.attachFileCta}
-                  className="rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#14532D] disabled:opacity-50"
+                  aria-label={t.communication.attachFileCta}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E2E4DF] text-[#4B5750] hover:text-[#14532D] disabled:opacity-50"
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>
@@ -1059,7 +1060,8 @@ export function CommunicationCentre({
                   type="button"
                   onClick={() => setShowEmojiPicker((v) => !v)}
                   title="Insert emoji"
-                  className="rounded-lg border border-[#E2E4DF] p-2 text-[#4B5750] hover:text-[#14532D]"
+                  aria-label="Insert emoji"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E2E4DF] text-[#4B5750] hover:text-[#14532D]"
                 >
                   <Smile className="h-4 w-4" />
                 </button>
@@ -1074,15 +1076,16 @@ export function CommunicationCentre({
                         ? 'Ecrire un message securise...'
                         : 'Write a secure message...'
                   }
-                  className="flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17] focus:border-[#14532D] focus:outline-none"
+                  className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs text-[#141A17] focus:border-[#14532D] focus:outline-none"
                 />
                 <button
                   type="submit"
+                  aria-label={t.communication.sendMessageCta}
                   disabled={sending || uploading || (!composerText.trim() && pendingAttachments.length === 0)}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50"
+                  className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#14532D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0F4224] disabled:opacity-50 sm:px-4"
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{t.communication.sendMessageCta}</span>
+                  <Send className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{t.communication.sendMessageCta}</span>
                 </button>
               </form>
             </>

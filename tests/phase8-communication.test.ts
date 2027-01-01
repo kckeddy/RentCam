@@ -17,7 +17,7 @@ import {
   buildTransactionalEmailTemplate,
   getEmailProviderStatus,
   getPushProviderStatus,
-  sendResendEmail,
+  sendTransactionalEmail,
 } from '../server/notificationService';
 
 describe('Phase 8 Communication, Notifications, Email & Support Logic', () => {
@@ -224,7 +224,7 @@ describe('Phase 8 Communication, Notifications, Email & Support Logic', () => {
     ).toBe(true);
   });
 
-  it('renders transactional email templates safely and handles unconfigured vs Resend retry delivery', async () => {
+  it('renders transactional email templates safely and skips outbound custom email while paused', async () => {
     const tpl = buildTransactionalEmailTemplate({
       recipientName: 'Nadia <Admin>',
       language: 'en',
@@ -237,52 +237,18 @@ describe('Phase 8 Communication, Notifications, Email & Support Logic', () => {
     expect(tpl.html).toContain('Nadia &lt;Admin&gt;');
     expect(tpl.html).not.toContain('Nadia <Admin>');
 
-    const prevKey = process.env.RESEND_API_KEY;
-    const prevFrom = process.env.EMAIL_FROM_ADDRESS;
-
-    delete process.env.RESEND_API_KEY;
-    delete process.env.EMAIL_FROM_ADDRESS;
-    expect(getEmailProviderStatus().configured).toBe(false);
+    const providerStatus = getEmailProviderStatus();
+    expect(providerStatus.configured).toBe(false);
+    expect(providerStatus.provider).toBe('disabled');
     expect(typeof getPushProviderStatus().configured).toBe('boolean');
 
-    const skipped = await sendResendEmail({
+    const skipped = await sendTransactionalEmail({
       recipientEmail: 'guest@example.cm',
       subject: tpl.subject,
       html: tpl.html,
       text: tpl.text,
     });
     expect(skipped.status).toBe('skipped_unconfigured');
-
-    process.env.RESEND_API_KEY = 're_test_dummy_key';
-    process.env.EMAIL_FROM_ADDRESS = 'notifications@rentcam.cm';
-
-    const mockFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response('rate limited', { status: 429 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: 'msg_resend_123' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
-
-    const retried = await sendResendEmail({
-      recipientEmail: 'guest@example.cm',
-      subject: tpl.subject,
-      html: tpl.html,
-      text: tpl.text,
-      fetchImpl: mockFetch,
-      retryDelayMs: 1,
-    });
-
-    expect(retried.status).toBe('sent');
-    expect(retried.attemptCount).toBe(2);
-    expect(retried.providerMessageId).toBe('msg_resend_123');
-
-    if (prevKey === undefined) delete process.env.RESEND_API_KEY;
-    else process.env.RESEND_API_KEY = prevKey;
-    if (prevFrom === undefined) delete process.env.EMAIL_FROM_ADDRESS;
-    else process.env.EMAIL_FROM_ADDRESS = prevFrom;
   });
 });
 

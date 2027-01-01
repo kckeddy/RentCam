@@ -590,7 +590,7 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[app.id] ?? app.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
                     placeholder="Reviewer feedback (required for Reject or Request Info)..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs sm:min-w-[220px] sm:flex-1 sm:py-1.5"
                   />
                   <button
                     type="button"
@@ -694,7 +694,7 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[app.id] ?? app.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
                     placeholder="Corporate review notes..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs sm:min-w-[220px] sm:flex-1 sm:py-1.5"
                   />
                   <button
                     type="button"
@@ -792,7 +792,7 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[req.id] ?? req.adminFeedback ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
                     placeholder="Document review note (separate from listing publication status)..."
-                    className="min-w-[240px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs sm:min-w-[220px] sm:flex-1 sm:py-1.5"
                   />
                   <button
                     type="button"
@@ -880,7 +880,7 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[rep.id] ?? rep.resolutionNotes ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [rep.id]: e.target.value }))}
                     placeholder="Moderation resolution notes..."
-                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs sm:min-w-[200px] sm:flex-1 sm:py-1.5"
                   />
                   <button
                     type="button"
@@ -945,7 +945,7 @@ export function AdminTrustSafetyPanel({
                     value={decisionNotes[rev.id] ?? ''}
                     onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [rev.id]: e.target.value }))}
                     placeholder="Moderation note..."
-                    className="min-w-[200px] flex-1 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-xs sm:min-w-[200px] sm:flex-1 sm:py-1.5"
                   />
                   <button
                     type="button"

@@ -39,6 +39,9 @@ import {
   SELF_SERVICE_CATEGORIES,
 } from '../../shared/security/rbac';
 import {
+  PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
+  classifySignupEmailError,
+  isDuplicateSignupResponse,
   profileSetupSchema,
   validateCountryPhoneNumber,
   validateForgotPasswordEmail,
@@ -149,6 +152,19 @@ export function MobilePreview({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [canOfferResend, setCanOfferResend] = useState(false);
+  const [duplicateEmailDetected, setDuplicateEmailDetected] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   const formatClientDbError = (message: string) => {
     if (/schema cache|could not find the table|relation .* does not exist|PGRST205/i.test(message)) {
@@ -241,7 +257,12 @@ export function MobilePreview({
         password: loginPassword,
       });
       if (error) {
-        setErrorMsg(error.message);
+        const classified = classifySignupEmailError(error, language);
+        setErrorMsg(classified.message);
+        if (classified.canResend) {
+          setCanOfferResend(true);
+          setPendingVerifyEmail(signInValidation.normalizedEmail);
+        }
         return;
       }
       setLoginPassword('');
@@ -259,6 +280,9 @@ export function MobilePreview({
     e.preventDefault();
     if (busy) return;
     setErrorMsg(null);
+    setFeedback(null);
+    setCanOfferResend(false);
+    setDuplicateEmailDetected(false);
     setRegisterTouched({
       fullName: true,
       email: true,
@@ -288,27 +312,117 @@ export function MobilePreview({
         email: registerValidation.normalizedEmail,
         password: registerPassword,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
           data: { full_name: registerValidation.normalizedFullName, preferred_language: language },
         },
       });
       if (error) {
-        setErrorMsg(error.message);
+        const classified = classifySignupEmailError(error, language);
+        setErrorMsg(classified.message);
+        if (classified.kind === 'already_registered') {
+          setDuplicateEmailDetected(true);
+          setLoginEmail(registerValidation.normalizedEmail);
+          setForgotEmail(registerValidation.normalizedEmail);
+        }
+        if (classified.canResend) {
+          setCanOfferResend(true);
+          setPendingVerifyEmail(registerValidation.normalizedEmail);
+        }
         return;
       }
-      if (!data.session) {
-        setLoginEmail(registerValidation.normalizedEmail);
-        setScreen('verify-email');
-      } else {
+      if (data.session) {
         setRegisterPassword('');
         setRegisterConfirmPassword('');
         await onSessionRefresh();
         setScreen('account-type');
+        return;
       }
+      if (isDuplicateSignupResponse(data)) {
+        const classified = classifySignupEmailError({ code: 'user_already_exists' }, language);
+        setDuplicateEmailDetected(true);
+        setLoginEmail(registerValidation.normalizedEmail);
+        setForgotEmail(registerValidation.normalizedEmail);
+        setErrorMsg(classified.message);
+        return;
+      }
+      if (!data.user) {
+        setErrorMsg(
+          language === 'fr'
+            ? 'Impossible de confirmer la création du compte. Veuillez réessayer.'
+            : 'Unable to confirm account creation. Please try again.',
+        );
+        return;
+      }
+
+      setLoginEmail(registerValidation.normalizedEmail);
+      setPendingVerifyEmail(registerValidation.normalizedEmail);
+      setRegisterPassword('');
+      setRegisterConfirmPassword('');
+      setResendCooldown(60);
+      setFeedback(t.auth.verifySubtitle);
+      setScreen('verify-email');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to create your account right now.');
+      const classified = classifySignupEmailError(
+        err instanceof Error ? { message: err.message } : undefined,
+        language,
+      );
+      setErrorMsg(classified.message);
+      if (classified.canResend) {
+        setCanOfferResend(true);
+        setPendingVerifyEmail(registerValidation.normalizedEmail);
+      }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleResendVerification = async (targetEmail?: string) => {
+    if (resending || resendCooldown > 0) return;
+    const candidate = (targetEmail ?? pendingVerifyEmail ?? registerEmail ?? loginEmail).trim();
+    const validation = validateForgotPasswordEmail(candidate, language);
+    setErrorMsg(null);
+    setFeedback(null);
+
+    if (!validation.isValid) {
+      setErrorMsg(validation.error ?? 'Please enter a valid email address.');
+      return;
+    }
+
+    setResending(true);
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setErrorMsg('Supabase client keys (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured.');
+        return;
+      }
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: validation.normalizedEmail,
+        options: {
+          emailRedirectTo: PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
+        },
+      });
+      if (error) {
+        const classified = classifySignupEmailError(error, language);
+        setErrorMsg(classified.message);
+        return;
+      }
+      setPendingVerifyEmail(validation.normalizedEmail);
+      setResendCooldown(60);
+      setCanOfferResend(false);
+      setFeedback(
+        language === 'fr'
+          ? `Nouvel e-mail envoyé à ${validation.normalizedEmail}. Vérifiez aussi vos spams.`
+          : `New confirmation email sent to ${validation.normalizedEmail}. Please also check spam.`,
+      );
+    } catch (err) {
+      const classified = classifySignupEmailError(
+        err instanceof Error ? { message: err.message } : undefined,
+        language,
+      );
+      setErrorMsg(classified.message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -334,16 +448,21 @@ export function MobilePreview({
       const { error } = await supabase.auth.resetPasswordForEmail(
         forgotValidation.normalizedEmail,
         {
-          redirectTo: window.location.origin,
+          redirectTo: PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
         },
       );
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg(classifySignupEmailError(error, language).message);
         return;
       }
       setFeedback('Password recovery email sent if the account exists.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to send recovery email.');
+      setErrorMsg(
+        classifySignupEmailError(
+          err instanceof Error ? { message: err.message } : undefined,
+          language,
+        ).message,
+      );
     } finally {
       setBusy(false);
     }
@@ -848,7 +967,49 @@ export function MobilePreview({
                       </span>
                     </div>
 
-                    {errorMsg && <p className="text-xs font-medium text-[#B91C1C]">{errorMsg}</p>}
+                    {errorMsg && (
+                      <div className="space-y-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
+                        <p className="font-medium">{errorMsg}</p>
+                        {duplicateEmailDetected && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErrorMsg(null);
+                                setDuplicateEmailDetected(false);
+                                setScreen('login');
+                              }}
+                              className="rounded-lg bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white"
+                            >
+                              {t.auth.signInCta}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErrorMsg(null);
+                                setDuplicateEmailDetected(false);
+                                setScreen('forgot-password');
+                              }}
+                              className="rounded-lg border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#141A17]"
+                            >
+                              {t.auth.forgotLink}
+                            </button>
+                          </div>
+                        )}
+                        {canOfferResend && (
+                          <button
+                            type="button"
+                            disabled={resending || resendCooldown > 0}
+                            onClick={() => void handleResendVerification(registerValidation.normalizedEmail)}
+                            className="rounded-lg border border-[#14532D] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] disabled:opacity-60"
+                          >
+                            {resendCooldown > 0
+                              ? `${t.auth.resendVerification} (${resendCooldown}s)`
+                              : t.auth.resendVerification}
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <button
                       type="submit"
@@ -865,13 +1026,40 @@ export function MobilePreview({
                     <h3 className="font-display text-2xl font-bold text-[#141A17]">
                       {t.auth.verifyTitle}
                     </h3>
-                    <p className="text-sm text-[#4B5750]">{t.auth.verifySubtitle}</p>
-                    <div className="rounded-xl border border-[#E2E4DF] bg-white p-4 font-mono text-xs text-[#14532D]">
-                      {registerEmail || loginEmail || 'user@domain.cm'}
-                    </div>
+                    <p className="text-sm text-[#4B5750]">{feedback || t.auth.verifySubtitle}</p>
+                    <input
+                      type="email"
+                      value={pendingVerifyEmail}
+                      onChange={(e) => {
+                        setPendingVerifyEmail(e.target.value);
+                        setErrorMsg(null);
+                      }}
+                      placeholder="user@domain.cm"
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E4DF] bg-white px-3.5 font-mono text-xs text-[#14532D]"
+                    />
+                    <p className="text-[11px] text-[#78837C]">
+                      {language === 'fr'
+                        ? 'Vérifiez vos courriers indésirables (spam) ou renvoyez le lien.'
+                        : 'Check your spam or junk folder, or resend the confirmation link.'}
+                    </p>
+                    {errorMsg && <p className="text-xs font-medium text-[#B91C1C]">{errorMsg}</p>}
                     <button
                       type="button"
-                      onClick={() => setScreen('login')}
+                      disabled={resending || resendCooldown > 0 || !pendingVerifyEmail.trim()}
+                      onClick={() => void handleResendVerification(pendingVerifyEmail)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#14532D] bg-white text-xs font-semibold text-[#14532D] disabled:opacity-50"
+                    >
+                      {resendCooldown > 0
+                        ? `${t.auth.resendVerification} (${resendCooldown}s)`
+                        : t.auth.resendVerification}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFeedback(null);
+                        setScreen('login');
+                      }}
                       className="min-h-[46px] w-full rounded-xl bg-[#14532D] text-sm font-semibold text-white"
                     >
                       {t.auth.signInCta}

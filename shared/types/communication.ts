@@ -61,7 +61,7 @@ export type EmailDeliveryStatus =
 
 export interface EmailProviderStatus {
   configured: boolean;
-  provider: 'resend';
+  provider: 'disabled' | 'supabase_default';
   fromConfigured: boolean;
   replyToConfigured: boolean;
   message: string;

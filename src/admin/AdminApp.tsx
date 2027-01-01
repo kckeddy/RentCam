@@ -250,10 +250,10 @@ export default function AdminApp() {
             onExited={handleStartupExited}
           />
         )}
-        <div className="min-h-screen bg-[#F7F7F5] text-[#141A17] rentcam-fade-in">
-          <header className="sticky top-0 z-30 border-b border-[#E2E4DF] bg-white/95 backdrop-blur-md">
-            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
-              <div className="flex items-center gap-2.5 sm:gap-3.5">
+        <div className="min-h-screen w-full max-w-full bg-[#F7F7F5] text-[#141A17] rentcam-fade-in">
+          <header className="sticky top-0 z-30 border-b border-[#E2E4DF] bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3.5">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3.5">
                 {isAuthorizedAdmin && (
                   <button
                     type="button"
@@ -265,22 +265,26 @@ export default function AdminApp() {
                     <Menu className="h-5 w-5" />
                   </button>
                 )}
-                <RentcamBrand variant="symbol" size="sm" className="sm:hidden" priority />
-                <RentcamBrand variant="full" size="md" className="hidden sm:inline-flex" priority />
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#FFF5EB] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#141A17]">
+                <span className="inline-flex sm:hidden">
+                  <RentcamBrand variant="symbol" size="sm" priority />
+                </span>
+                <span className="hidden sm:inline-flex">
+                  <RentcamBrand variant="full" size="md" priority />
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E4DF] bg-[#FFF5EB] px-2 py-1 font-mono text-[11px] font-semibold text-[#141A17] sm:px-2.5">
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#F28C28]" />
                   <span className="hidden sm:inline">Administration Portal</span>
                   <span className="sm:hidden">Admin</span>
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1 rounded-lg bg-[#EFEFEA] p-1">
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-0.5 rounded-lg bg-[#EFEFEA] p-0.5 sm:gap-1 sm:p-1">
                   <button
                     type="button"
                     onClick={() => setLanguage('en')}
-                    className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'en' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
+                    className={`min-h-[36px] min-w-[32px] whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold sm:min-h-[32px] ${
+                      language === 'en' ? 'bg-white text-[#141A17] shadow-2xs' : 'text-[#4B5750]'
                     }`}
                   >
                     EN
@@ -288,8 +292,8 @@ export default function AdminApp() {
                   <button
                     type="button"
                     onClick={() => setLanguage('fr')}
-                    className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${
-                      language === 'fr' ? 'bg-white text-[#141A17]' : 'text-[#4B5750]'
+                    className={`min-h-[36px] min-w-[32px] whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold sm:min-h-[32px] ${
+                      language === 'fr' ? 'bg-white text-[#141A17] shadow-2xs' : 'text-[#4B5750]'
                     }`}
                   >
                     FR
@@ -299,7 +303,7 @@ export default function AdminApp() {
             </div>
           </header>
 
-          <main className={`mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 ${isAuthorizedAdmin ? 'pb-24 lg:pb-10' : ''}`}>
+          <main className={`mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 ${isAuthorizedAdmin ? 'pb-24 lg:pb-10' : ''}`}>
             {authRoute === 'forgot-password' ? (
               <AdminForgotPasswordPage
                 language={language}

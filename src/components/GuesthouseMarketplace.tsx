@@ -746,7 +746,7 @@ export function GuesthouseMarketplace({
                 {bookingStep === 1 && (
                   <div className="space-y-4">
                     <h4 className="font-semibold text-[#141A17]">1. Select Stay Dates (Africa/Douala)</h4>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                       <label className="text-xs font-medium text-[#4B5750]">
                         {t.hospitality.checkIn}
                         <input

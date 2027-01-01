@@ -20,7 +20,10 @@ import type {
   UserProfile,
 } from '../../shared/types/domain';
 import {
+  PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
+  classifySignupEmailError,
   detectCameroonMobileMoneyNetwork,
+  isDuplicateSignupResponse,
   profileSetupSchema,
   validateCountryPhoneNumber,
   validateForgotPasswordEmail,
@@ -30,7 +33,8 @@ import {
 import { RentcamBrand, RovanSignature } from './brand/RentcamBrand';
 import { RentcamButtonSpinner } from './brand/RentcamLoader';
 
-type AuthView = 'login' | 'register' | 'verify' | 'forgot';
+export type PublicAuthView = 'login' | 'register' | 'verify' | 'forgot';
+type AuthView = PublicAuthView;
 
 export function PublicAccountModal({
   open,
@@ -41,6 +45,9 @@ export function PublicAccountModal({
   onClose,
   onSessionRefresh,
   initialSection = 'profile',
+  initialAuthView = 'login',
+  passwordRecoveryMode = false,
+  onPasswordRecoveryComplete,
 }: {
   open: boolean;
   language: SupportedLanguage;
@@ -50,12 +57,15 @@ export function PublicAccountModal({
   onClose: () => void;
   onSessionRefresh: () => Promise<void>;
   initialSection?: 'profile' | 'settings';
+  initialAuthView?: AuthView;
+  passwordRecoveryMode?: boolean;
+  onPasswordRecoveryComplete?: () => void;
 }) {
   const t = getTranslations(language);
   const supabaseState = useWebSupabaseState();
   const [accountSection, setAccountSection] = useState<'profile' | 'settings'>(initialSection);
 
-  const [authView, setAuthView] = useState<AuthView>('login');
+  const [authView, setAuthView] = useState<AuthView>(initialAuthView);
 
   // Independent Sign In state
   const [loginEmail, setLoginEmail] = useState('');
@@ -82,13 +92,20 @@ export function PublicAccountModal({
     confirmPassword: false,
   });
 
-  // Forgot password state
+  // Forgot password & recovery state
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotTouched, setForgotTouched] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
 
   const [authFeedback, setAuthFeedback] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [canOfferResend, setCanOfferResend] = useState(false);
+  const [duplicateEmailDetected, setDuplicateEmailDetected] = useState(false);
 
   // Authenticated profile editor state
   const [editName, setEditName] = useState('');
@@ -104,6 +121,24 @@ export function PublicAccountModal({
   useEffect(() => {
     setAccountSection(initialSection);
   }, [initialSection, open]);
+
+  useEffect(() => {
+    if (open && !session && initialAuthView) {
+      setAuthView(initialAuthView);
+      setAuthError(null);
+      setAuthFeedback(null);
+      setCanOfferResend(false);
+      setDuplicateEmailDetected(false);
+    }
+  }, [open, session, initialAuthView]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (!profile) return;
@@ -159,8 +194,15 @@ export function PublicAccountModal({
     setAuthView(nextView);
     setAuthError(null);
     setAuthFeedback(null);
-    if (nextView === 'forgot' && !forgotEmail.trim() && loginEmail.trim()) {
-      setForgotEmail(loginEmail.trim());
+    setCanOfferResend(false);
+    setDuplicateEmailDetected(false);
+    if (nextView === 'forgot' && !forgotEmail.trim()) {
+      const candidate = loginEmail.trim() || registerEmail.trim();
+      if (candidate) setForgotEmail(candidate);
+    }
+    if (nextView === 'verify' && !pendingVerificationEmail.trim()) {
+      const candidate = registerEmail.trim() || loginEmail.trim();
+      if (candidate) setPendingVerificationEmail(candidate);
     }
   };
 
@@ -197,7 +239,12 @@ export function PublicAccountModal({
         password: loginPassword,
       });
       if (error) {
-        setAuthError(error.message);
+        const classified = classifySignupEmailError(error, language);
+        setAuthError(classified.message);
+        if (classified.canResend) {
+          setCanOfferResend(true);
+          setPendingVerificationEmail(signInValidation.normalizedEmail);
+        }
         return;
       }
       await onSessionRefresh();
@@ -218,6 +265,8 @@ export function PublicAccountModal({
     if (submitting) return;
     setAuthError(null);
     setAuthFeedback(null);
+    setCanOfferResend(false);
+    setDuplicateEmailDetected(false);
     setRegisterTouched({
       fullName: true,
       email: true,
@@ -248,11 +297,12 @@ export function PublicAccountModal({
         return;
       }
 
+      const emailRedirectTo = PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL;
       const { data, error } = await supabase.auth.signUp({
         email: registerValidation.normalizedEmail,
         password: registerPassword,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo,
           data: {
             full_name: registerValidation.normalizedFullName,
             preferred_language: language,
@@ -261,7 +311,17 @@ export function PublicAccountModal({
         },
       });
       if (error) {
-        setAuthError(error.message);
+        const classified = classifySignupEmailError(error, language);
+        setAuthError(classified.message);
+        if (classified.kind === 'already_registered') {
+          setDuplicateEmailDetected(true);
+          setLoginEmail(registerValidation.normalizedEmail);
+          setForgotEmail(registerValidation.normalizedEmail);
+        }
+        if (classified.canResend) {
+          setCanOfferResend(true);
+          setPendingVerificationEmail(registerValidation.normalizedEmail);
+        }
         return;
       }
       if (data.session) {
@@ -269,19 +329,104 @@ export function PublicAccountModal({
         setRegisterPassword('');
         setRegisterConfirmPassword('');
         onClose();
-      } else {
-        setLoginEmail(registerValidation.normalizedEmail);
-        setAuthView('verify');
-        setAuthFeedback(t.auth.verifySubtitle);
+        return;
       }
+      if (isDuplicateSignupResponse(data)) {
+        const classified = classifySignupEmailError({ code: 'user_already_exists' }, language);
+        setDuplicateEmailDetected(true);
+        setLoginEmail(registerValidation.normalizedEmail);
+        setForgotEmail(registerValidation.normalizedEmail);
+        setAuthError(classified.message);
+        return;
+      }
+      if (!data.user) {
+        setAuthError(
+          language === 'fr'
+            ? 'Impossible de confirmer la création du compte. Veuillez réessayer.'
+            : 'Unable to confirm account creation. Please try again.',
+        );
+        return;
+      }
+
+      setLoginEmail(registerValidation.normalizedEmail);
+      setPendingVerificationEmail(registerValidation.normalizedEmail);
+      setRegisterPassword('');
+      setRegisterConfirmPassword('');
+      setResendCooldown(60);
+      setAuthView('verify');
+      setAuthFeedback(t.auth.verifySubtitle);
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to create your account right now. Please try again.',
+      const classified = classifySignupEmailError(
+        err instanceof Error ? { message: err.message } : undefined,
+        language,
       );
+      setAuthError(classified.message);
+      if (classified.canResend) {
+        setCanOfferResend(true);
+        setPendingVerificationEmail(registerValidation.normalizedEmail);
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async (targetEmail?: string) => {
+    if (resending || resendCooldown > 0) return;
+    const candidate = (targetEmail ?? pendingVerificationEmail ?? registerEmail ?? loginEmail).trim();
+    const validation = validateForgotPasswordEmail(candidate, language);
+    setAuthError(null);
+    setAuthFeedback(null);
+
+    if (!validation.isValid) {
+      setAuthError(validation.error ?? 'Please enter a valid email address.');
+      return;
+    }
+
+    setResending(true);
+    try {
+      const supabase = await ensureWebSupabaseClient();
+      if (!supabase) {
+        setAuthError(
+          language === 'fr'
+            ? 'Le client d’authentification Supabase n’est pas encore configure.'
+            : 'Supabase authentication client is not configured.',
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: validation.normalizedEmail,
+        options: {
+          emailRedirectTo: PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
+        },
+      });
+      if (error) {
+        const classified = classifySignupEmailError(error, language);
+        setAuthError(classified.message);
+        if (classified.kind === 'already_registered') {
+          setDuplicateEmailDetected(true);
+          setLoginEmail(validation.normalizedEmail);
+        }
+        return;
+      }
+
+      setPendingVerificationEmail(validation.normalizedEmail);
+      setResendCooldown(60);
+      setCanOfferResend(false);
+      setAuthFeedback(
+        language === 'fr'
+          ? `Un nouvel e-mail de confirmation a été envoyé à ${validation.normalizedEmail}. Vérifiez aussi vos courriers indésirables.`
+          : `A new confirmation email has been sent to ${validation.normalizedEmail}. Please also check your spam or junk folder.`,
+      );
+    } catch (err) {
+      const classified = classifySignupEmailError(
+        err instanceof Error ? { message: err.message } : undefined,
+        language,
+      );
+      setAuthError(classified.message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -312,17 +457,77 @@ export function PublicAccountModal({
       const { error } = await supabase.auth.resetPasswordForEmail(
         forgotValidation.normalizedEmail,
         {
-          redirectTo: window.location.origin,
+          redirectTo: PUBLIC_EMAIL_VERIFICATION_REDIRECT_URL,
         },
       );
       if (error) {
-        setAuthError(error.message);
+        setAuthError(classifySignupEmailError(error, language).message);
         return;
       }
       setAuthFeedback(t.auth.forgotSubtitle);
     } catch (err) {
       setAuthError(
-        err instanceof Error ? err.message : 'Unable to send reset link. Please try again.',
+        classifySignupEmailError(
+          err instanceof Error ? { message: err.message } : undefined,
+          language,
+        ).message,
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateRecoveredPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setAuthError(null);
+    setAuthFeedback(null);
+
+    if (recoveryPassword.length < 8) {
+      setAuthError(
+        language === 'fr'
+          ? 'Le mot de passe doit contenir au moins 8 caractères.'
+          : 'Password must be at least 8 characters.',
+      );
+      return;
+    }
+    if (recoveryPassword !== recoveryConfirmPassword) {
+      setAuthError(
+        language === 'fr'
+          ? 'Les mots de passe ne correspondent pas.'
+          : 'Passwords do not match.',
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const supabase = getWebSupabaseClient() ?? (await ensureWebSupabaseClient());
+      if (!supabase) {
+        setAuthError(
+          language === 'fr'
+            ? 'Le client d’authentification Supabase n’est pas encore configure.'
+            : 'Supabase authentication client is not configured.',
+        );
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+      if (error) {
+        setAuthError(classifySignupEmailError(error, language).message);
+        return;
+      }
+      setRecoveryPassword('');
+      setRecoveryConfirmPassword('');
+      setAuthFeedback(
+        language === 'fr'
+          ? 'Votre mot de passe a été mis à jour avec succès.'
+          : 'Your password has been updated successfully.',
+      );
+      await onSessionRefresh();
+      onPasswordRecoveryComplete?.();
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to update password. Please try again.',
       );
     } finally {
       setSubmitting(false);
@@ -417,12 +622,12 @@ export function PublicAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px] rentcam-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-[2px] sm:p-4 rentcam-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label={session ? t.profileSetup.profileTitle : t.auth.loginTitle}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 shadow-xl rentcam-modal-in">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-4 shadow-xl sm:p-6 rentcam-modal-in">
         <div className="flex items-start justify-between gap-4 border-b border-[#EFEFEA] pb-4">
           <div className="space-y-2.5">
             <RentcamBrand
@@ -432,7 +637,11 @@ export function PublicAccountModal({
             />
             <h2 className="font-display text-xl font-bold text-[#141A17]">
               {session
-                ? t.profileSetup.profileTitle
+                ? passwordRecoveryMode
+                  ? language === 'fr'
+                    ? 'Définir un nouveau mot de passe'
+                    : 'Set New Password'
+                  : t.profileSetup.profileTitle
                 : authView === 'register'
                   ? t.auth.registerTitle
                   : authView === 'verify'
@@ -538,9 +747,32 @@ export function PublicAccountModal({
                 </label>
 
                 {authError && (
-                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
-                    {authError}
-                  </p>
+                  <div
+                    role="alert"
+                    className="space-y-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+                  >
+                    <p className="font-medium">{authError}</p>
+                    {canOfferResend && (
+                      <button
+                        type="button"
+                        data-testid="login-resend-verification-btn"
+                        disabled={resending || resendCooldown > 0}
+                        onClick={() =>
+                          void handleResendVerification(
+                            pendingVerificationEmail || signInValidation.normalizedEmail,
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#14532D] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] hover:bg-[#ECF5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {resending && <RentcamButtonSpinner size="xs" />}
+                        <span>
+                          {resendCooldown > 0
+                            ? `${t.auth.resendVerification} (${resendCooldown}s)`
+                            : t.auth.resendVerification}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 )}
                 {authFeedback && <p className="text-xs font-medium text-[#14532D]">{authFeedback}</p>}
 
@@ -721,8 +953,52 @@ export function PublicAccountModal({
                 </div>
 
                 {authError && (
-                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
-                    {authError}
+                  <div
+                    role="alert"
+                    className="space-y-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+                  >
+                    <p className="font-medium">{authError}</p>
+                    {duplicateEmailDetected && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => switchAuthView('login')}
+                          className="rounded-md bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0F4224]"
+                        >
+                          {t.auth.signInCta}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => switchAuthView('forgot')}
+                          className="rounded-md border border-[#E2E4DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#141A17] hover:bg-[#F7F7F5]"
+                        >
+                          {t.auth.forgotLink}
+                        </button>
+                      </div>
+                    )}
+                    {canOfferResend && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          disabled={resending || resendCooldown > 0}
+                          onClick={() => void handleResendVerification(registerValidation.normalizedEmail)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[#14532D] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] hover:bg-[#ECF5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {resending && <RentcamButtonSpinner size="xs" />}
+                          <span>
+                            {resendCooldown > 0
+                              ? `${t.auth.resendVerification} (${resendCooldown}s)`
+                              : t.auth.resendVerification}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {authFeedback && !authError && (
+                  <p role="status" className="text-xs font-medium text-[#14532D]">
+                    {authFeedback}
                   </p>
                 )}
 
@@ -741,17 +1017,65 @@ export function PublicAccountModal({
             {authView === 'verify' && (
               <div className="space-y-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-4 text-xs text-[#4B5750]">
                 <div className="flex items-center gap-2 font-semibold text-[#14532D]">
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>{t.auth.verifyTitle}</span>
                 </div>
-                <p>{authFeedback || t.auth.verifySubtitle}</p>
-                <button
-                  type="button"
-                  onClick={() => switchAuthView('login')}
-                  className="rounded-lg bg-[#14532D] px-3.5 py-2 font-semibold text-white"
-                >
-                  {t.auth.signInCta}
-                </button>
+                <p>
+                  {authFeedback ||
+                    (language === 'fr'
+                      ? 'Saisissez votre adresse e-mail pour recevoir un nouveau lien de confirmation.'
+                      : 'Enter your registered email address to request a fresh confirmation link.')}
+                </p>
+                <label className="block text-xs font-medium text-[#4B5750]">
+                  {t.auth.emailLabel}
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={pendingVerificationEmail}
+                    onChange={(e) => {
+                      setPendingVerificationEmail(e.target.value);
+                      setAuthError(null);
+                    }}
+                    placeholder="you@example.com"
+                    className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-white px-3 py-2 font-mono text-xs text-[#141A17] focus:border-[#14532D] focus:outline-none"
+                  />
+                </label>
+                <p className="text-[11px] text-[#78837C]">
+                  {language === 'fr'
+                    ? 'Si vous ne voyez pas l’e-mail, vérifiez vos courriers indésirables (spam) ou renvoyez le lien ci-dessous.'
+                    : 'If you do not see the email, check your spam or junk folder, or resend the confirmation link below.'}
+                </p>
+                {authError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]"
+                  >
+                    {authError}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="public-resend-verification-btn"
+                    disabled={resending || resendCooldown > 0 || !pendingVerificationEmail.trim()}
+                    onClick={() => void handleResendVerification(pendingVerificationEmail)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#14532D] bg-white px-3.5 py-2 font-semibold text-[#14532D] hover:bg-[#ECF5EF] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {resending && <RentcamButtonSpinner size="xs" />}
+                    <span>
+                      {resendCooldown > 0
+                        ? `${t.auth.resendVerification} (${resendCooldown}s)`
+                        : t.auth.resendVerification}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchAuthView('login')}
+                    className="rounded-lg bg-[#14532D] px-3.5 py-2 font-semibold text-white hover:bg-[#0F4224]"
+                  >
+                    {t.auth.signInCta}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -808,6 +1132,69 @@ export function PublicAccountModal({
               </form>
             )}
           </div>
+        ) : passwordRecoveryMode ? (
+          <form onSubmit={handleUpdateRecoveredPassword} noValidate className="mt-4 space-y-3.5">
+            <p className="text-xs text-[#4B5750]">
+              {language === 'fr'
+                ? `Définissez un nouveau mot de passe pour ${session.user.email ?? 'votre compte'}.`
+                : `Enter a new password for ${session.user.email ?? 'your account'}.`}
+            </p>
+            <label className="block text-xs font-medium text-[#4B5750]">
+              {language === 'fr' ? 'Nouveau mot de passe' : 'New password'}
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={recoveryPassword}
+                onChange={(e) => {
+                  setRecoveryPassword(e.target.value);
+                  setAuthError(null);
+                }}
+                className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
+              />
+            </label>
+            <label className="block text-xs font-medium text-[#4B5750]">
+              {language === 'fr' ? 'Confirmer le mot de passe' : 'Confirm password'}
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={recoveryConfirmPassword}
+                onChange={(e) => {
+                  setRecoveryConfirmPassword(e.target.value);
+                  setAuthError(null);
+                }}
+                className="mt-1 w-full rounded-lg border border-[#E2E4DF] bg-[#F7F7F5] px-3 py-2 text-sm text-[#141A17] focus:border-[#14532D] focus:outline-none"
+              />
+            </label>
+            {authError && (
+              <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                {authError}
+              </p>
+            )}
+            {authFeedback && (
+              <p role="status" className="text-xs font-medium text-[#14532D]">
+                {authFeedback}
+              </p>
+            )}
+            <button
+              type="submit"
+              data-testid="public-recovery-submit"
+              disabled={submitting || recoveryPassword.length < 8 || !recoveryConfirmPassword}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0F4224] disabled:cursor-not-allowed disabled:opacity-50 rentcam-press"
+            >
+              {submitting && <RentcamButtonSpinner size="sm" tone="light" />}
+              <span>
+                {submitting
+                  ? language === 'fr'
+                    ? 'Mise à jour…'
+                    : 'Updating…'
+                  : language === 'fr'
+                    ? 'Mettre à jour le mot de passe'
+                    : 'Update Password'}
+              </span>
+            </button>
+          </form>
         ) : (
           <div className="mt-4 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E4DF] bg-[#F7F7F5] p-3.5">

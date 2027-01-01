@@ -470,12 +470,12 @@ export function PropertyDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] rentcam-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-2.5 backdrop-blur-[2px] sm:p-4 rentcam-fade-in">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={detail.title}
-        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-6 space-y-6 shadow-xl rentcam-modal-in"
+        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E2E4DF] bg-white p-4 space-y-5 shadow-xl sm:p-6 sm:space-y-6 rentcam-modal-in"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-[#EFEFEA] pb-4">

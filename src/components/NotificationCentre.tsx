@@ -613,8 +613,11 @@ export function NotificationCentre({
                 {emailProvider?.message || 'Checking email provider configuration...'}
               </p>
               <p className="font-mono text-[11px] text-[#14532D]">
-                Provider: {emailProvider?.provider ?? 'resend'} · Status:{' '}
-                {emailProvider?.configured ? 'Ready' : 'Pending Server Secret'}
+                Provider:{' '}
+                {emailProvider?.provider === 'disabled'
+                  ? 'Supabase Auth mailer only'
+                  : (emailProvider?.provider ?? 'Supabase Auth mailer only')}{' '}
+                · Status: {emailProvider?.configured ? 'Ready' : 'Paused (In-app active)'}
               </p>
             </div>
 
